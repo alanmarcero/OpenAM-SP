@@ -1,0 +1,6 @@
+tests/out/
+tests/demo
+*.o
+build/
+mpc/build/
+build-render/
