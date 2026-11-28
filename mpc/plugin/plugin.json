@@ -1,0 +1,17 @@
+{
+  "name": "KONSEQUENT 37",
+  "manufacturer": "swtdr34mz",
+  "version": "0.2.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "K37x",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/konsequent-37-arm32.so",
+  "file64": "VST/konsequent-37-arm64.so",
+  "description": "KONSEQUENT 37: a two-note paraphonic analog-style synth. Two oscillators morphing from triangle to narrow pulse, a sub oscillator, pink noise, mixer feedback, a ladder filter with 6/12/18/24 dB slopes and MultiDrive, two looping DAHDSR envelopes, two mod busses, Duo mode, glide, an arpeggiator and a 64-step sequencer. The same engine as the KONSEQUENT 37 VST3.",
+  "author": "swtdr34mz",
+  "url": "https://github.com/swtdr34mz-afk/Konsequent-37",
+  "license": "MPL-2.0"
+}

@@ -12,7 +12,7 @@ static const char *const C_MD2[] = { "LFO 1 RATE", "VCA LEVEL", "OSC 1 WAVE", "O
 static const char *const C_PS1[] = { "FILTER EG", "AMP EG", "LFO 2", "NOISE", "VELOCITY", "AFTERTOUCH", "MOD WHEEL", "KEY", "RANDOM" };
 static const char *const C_PS2[] = { "FILTER EG", "AMP EG", "LFO 1", "NOISE", "VELOCITY", "AFTERTOUCH", "MOD WHEEL", "KEY", "RANDOM" };
 static const char *const C_PD[] = { "EG TIMES", "CUTOFF", "RESONANCE", "MULTIDRIVE", "OSC 1 LEVEL", "SUB LEVEL", "OSC 2 LEVEL",
-                                    "NOISE LEVEL", "FDBK LEVEL", "OSC 1 PITCH", "OSC 2 PITCH", "FILTER EG AMT", "GLIDE TIME",
+                                    "NOISE LEVEL", "FDBK LEVEL", "OSC 1 PITCH", "OSC 2 PITCH", "F.EG AMT", "GLIDE TIME",
                                     "BEAT FREQ" };
 static const char *const C_KC[] = { "LO", "OFF", "HI" };
 static const char *const C_SL[] = { "6 dB", "12 dB", "18 dB", "24 dB" };

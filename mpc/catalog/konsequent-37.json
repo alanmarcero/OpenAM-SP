@@ -1,0 +1,13 @@
+{
+  "id": "konsequent-37",
+  "name": "KONSEQUENT 37",
+  "author": "swtdr34mz",
+  "repo": "swtdr34mz-afk/Konsequent-37",
+  "kind": "instrument",
+  "license": "MPL-2.0",
+  "summary": "The MPC version of the KONSEQUENT 37 VST3: a two-note paraphonic analog-style synth. Two morphing oscillators, sub and noise, mixer feedback, a ladder filter with 6/12/18/24 dB slopes and MultiDrive, two looping DAHDSR envelopes, two mod busses, Duo mode, glide, an arpeggiator and a 64-step sequencer. Six touch pages with large knobs and a SCREEN page for the menus.",
+  "style": "monosynth",
+  "tags": ["analog-modelling", "paraphonic", "arpeggiator", "sequencer"],
+  "asset_pattern": "KONSEQUENT*-mpc-armv7.zip",
+  "screenshot": "https://raw.githubusercontent.com/swtdr34mz-afk/Konsequent-37/main/mpc/catalog/screenshot.png"
+}

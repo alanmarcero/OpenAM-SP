@@ -3,7 +3,7 @@
 A two-note paraphonic analogue-modelling synthesizer by **swtdr34mz**: two oscillators with a continuous wave, a sub
 oscillator, pink noise, mixer feedback, a transistor-ladder filter with four slopes and MULTIDRIVE, two looping
 DAHDSR envelopes, two mod busses, DUO mode, glide, an arpeggiator and a 64-step sequencer.
-VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux, and (coming) the MPC.
+VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux, and the MPC.
 
 ![KONSEQUENT 37](docs/panel.png)
 
@@ -11,6 +11,21 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux, and (coming) the 
 
 [Releases](https://github.com/swtdr34mz-afk/Konsequent-37/releases) → the newest → **KONSEQUENT37-Windows.zip**,
 **KONSEQUENT37-macOS.zip** or **KONSEQUENT37-Linux.tar.gz**.
+
+## On the MPC
+
+KONSEQUENT 37 also runs on Akai MPC standalone hardware (MPC XL, Live III and the 32-bit MPCs), built with Akai's MPC
+Plugin SDK from the same engine: `mpc/` (its README: `mpc/plugin/README.md`). Six touch pages with large knobs:
+
+| OSC | FILTER | AMP |
+| --- | --- | --- |
+| ![OSC](docs/mpc/1-osc.png) | ![FILTER](docs/mpc/2-filter.png) | ![AMP](docs/mpc/3-amp.png) |
+| **MOD** | **ARP** | **SCREEN** |
+| ![MOD](docs/mpc/4-mod.png) | ![ARP](docs/mpc/5-arp.png) | ![SCREEN](docs/mpc/6-screen.png) |
+
+Download: the release's `KONSEQUENT37-<version>-mpc-sdk.zip`, its folder into `VST2 Plugins` on a drive of the MPC
+(MPC OS 3.10.1 or later, Preferences → Enhancements (Beta) → Enable Enhancements and External Plugin Support), or
+through the OpenMPC Installer.
 
 ## Installieren
 

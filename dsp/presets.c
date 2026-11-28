@@ -131,6 +131,50 @@ static const ks_set_t S_SNARE[] = {
     { P_O1_WAVE, 0.0f }, { P_MX_O1, 0.45f }, { P_MX_NOISE, 0.7f }, { P_CUTOFF, 0.7f }, { P_EGAMT, 0.6f },
     FEG(0.0f, 0.28f, 0.0f, 0.28f), AEG(0.0f, 0.36f, 0.0f, 0.36f), { P_DRIVE, 0.45f }, E };
 
+
+/* ------------------------------------------------------------- more of each --- */
+static const ks_set_t S_DEEPPULSE[] = {   /* a round bass from the narrow pulse, the 12 dB slope */
+    { P_O1_WAVE, 0.86f }, { P_MX_O1, 0.62f }, { P_MX_SUB, 0.6f }, { P_SLOPE, SL_12 }, { P_CUTOFF, 0.3f }, { P_RES, 0.18f },
+    { P_EGAMT, 0.7f }, FEG(0.0f, 0.4f, 0.2f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.2f), E };
+static const ks_set_t S_DUOBASS[] = {   /* DUO: the low key and a held drone fifth */
+    { P_DUO, 1 }, { P_KBCTRL, KC_HI }, { P_MX_O1, 0.62f }, { P_MX_O2, 0.5f }, { P_O2_OCT, OCT_16 }, { P_MX_SUB, 0.45f },
+    { P_CUTOFF, 0.3f }, { P_RES, 0.25f }, { P_EGAMT, 0.72f }, { P_DRIVE, 0.4f }, FEG(0.0f, 0.42f, 0.25f, 0.3f),
+    AEG(0.0f, 0.5f, 1.0f, 0.25f), E };
+static const ks_set_t S_RUBBER[] = {
+    { P_O1_WAVE, 0.15f }, { P_MX_O1, 0.65f }, { P_MX_SUB, 0.4f }, { P_CUTOFF, 0.22f }, { P_RES, 0.55f }, { P_EGAMT, 0.78f },
+    { P_GL_ON, 1 }, { P_GL_TIME, 0.25f }, { P_GL_TYPE, GT_EXP }, FEG(0.0f, 0.34f, 0.15f, 0.3f), AEG(0.0f, 0.45f, 0.9f, 0.2f), E };
+static const ks_set_t S_DRIVENLEAD[] = {
+    { P_MX_O1, 0.7f }, { P_MX_O2, 0.65f }, { P_O2_FREQ, 0.5f + 5.0f / 14.0f }, { P_CUTOFF, 0.52f }, { P_RES, 0.3f },
+    { P_DRIVE, 0.75f }, { P_EGAMT, 0.62f }, { P_GL_ON, 1 }, { P_GL_TIME, 0.22f }, { M1(M_PITCH), 0.56f },
+    FEG(0.02f, 0.5f, 0.55f, 0.4f), AEG(0.01f, 0.5f, 1.0f, 0.36f), E };
+static const ks_set_t S_PORTAMENTO[] = {
+    { P_O1_WAVE, 0.67f }, { P_MX_O1, 0.6f }, { P_MX_O2, 0.4f }, { P_O2_OCT, OCT_4 }, { P_CUTOFF, 0.5f }, { P_RES, 0.2f },
+    { P_GL_ON, 1 }, { P_GL_TIME, 0.45f }, { P_GL_TYPE, GT_LCT }, { M1(M_PITCH), 0.57f }, FEG(0.05f, 0.5f, 0.6f, 0.4f),
+    AEG(0.02f, 0.5f, 1.0f, 0.45f), E };
+static const ks_set_t S_VOWEL[] = {   /* the filter swept by MOD 2's triangle, slowly, with resonance */
+    { P_MX_O1, 0.6f }, { P_MX_O2, 0.6f }, { P_O2_FREQ, 0.505f }, { P_CUTOFF, 0.38f }, { P_RES, 0.62f }, { P_SLOPE, SL_12 },
+    { M2(M_RATE), 0.38f }, { M2(M_FILTER), 0.7f }, AEG(0.08f, 0.5f, 1.0f, 0.5f), E };
+static const ks_set_t S_GLASSDUO[] = {
+    { P_DUO, 1 }, { P_KBCTRL, KC_HI }, { P_O1_WAVE, 0.0f }, { P_O2_WAVE, 0.0f }, { P_O2_OCT, OCT_4 }, { P_MX_O1, 0.5f },
+    { P_MX_O2, 0.5f }, { P_CUTOFF, 0.62f }, { P_EGAMT, 0.55f }, FEG(0.3f, 0.6f, 0.5f, 0.6f), AEG(0.35f, 0.6f, 0.9f, 0.66f),
+    { M1(M_PITCH), 0.53f }, E };
+static const ks_set_t S_TREMKEYS[] = {
+    { P_O1_WAVE, 0.25f }, { P_MX_O1, 0.6f }, { P_MX_SUB, 0.3f }, { P_CUTOFF, 0.5f }, { P_EGAMT, 0.6f },
+    { M2(M_RATE), 0.5f }, { M2(M_DEST), MD_VCA }, { M2(M_AMT), 0.72f }, FEG(0.0f, 0.5f, 0.3f, 0.45f),
+    AEG(0.0f, 0.55f, 0.6f, 0.45f), E };
+static const ks_set_t S_SEQRUN[] = {   /* the sequencer's pattern, a short pluck */
+    { P_AR_ON, 1 }, { P_AR_LATCH, 1 }, { P_AR_PATTERN, AP_ORDER }, { P_AR_RANGE, 3 }, { P_AR_DIV, DV_16 },
+    { P_MX_O1, 0.6f }, { P_MX_O2, 0.5f }, { P_O2_FREQ, 0.505f }, { P_CUTOFF, 0.28f }, { P_RES, 0.5f }, { P_EGAMT, 0.75f },
+    FEG(0.0f, 0.3f, 0.05f, 0.28f), AEG(0.0f, 0.38f, 0.2f, 0.28f), { P_DRIVE, 0.3f }, E };
+static const ks_set_t S_GATEDPAD[] = {   /* the amp EG synced and looping: a pad that pulses on the tempo */
+    { P_MX_O1, 0.55f }, { P_MX_O2, 0.55f }, { P_O2_BEAT, 0.55f }, { P_CUTOFF, 0.42f }, { P_RES, 0.2f },
+    { EA(E_SYNC), 1 }, { EA(E_LOOP), 1 }, { EA(E_DIV), DV_8 }, AEG(0.05f, 0.4f, 0.3f, 0.3f), E };
+static const ks_set_t S_ZAP[] = {
+    { P_O1_WAVE, 0.4f }, { P_MX_O1, 0.6f }, { P_CUTOFF, 0.6f }, { P_RES, 0.5f }, { M1(M_SOURCE), SRC_EGPGM },
+    { M1(M_PGM_SRC), PS_AEG }, { M1(M_PITCH), 0.9f }, { M1(M_MW), 0.0f }, AEG(0.0f, 0.3f, 0.0f, 0.3f), E };
+static const ks_set_t S_HIHAT[] = {
+    { P_ON_O1, 0 }, { P_MX_NOISE, 0.8f }, { P_CUTOFF, 0.9f }, { P_SLOPE, SL_6 }, AEG(0.0f, 0.2f, 0.0f, 0.2f), E };
+
 #define P_(n, c, s) { n, c, s }
 const ks_preset_t KS_PRESETS[] = {
     P_("INIT", "INIT", S_INIT),
@@ -144,6 +188,10 @@ const ks_preset_t KS_PRESETS[] = {
     P_("ARP PULSE", "ARP", S_ARPPULSE), P_("BOUNCE", "ARP", S_BOUNCE), P_("ENV TRAIN", "ARP", S_ENVTRAIN),
     P_("LASER", "FX", S_LASER), P_("COMPUTER", "FX", S_COMPUTER), P_("CHAOS", "FX", S_CHAOS), P_("SURF", "FX", S_SURF),
     P_("FILTER KICK", "PERC", S_KICK), P_("NOISE SNARE", "PERC", S_SNARE),
+    P_("DEEP PULSE", "BASS", S_DEEPPULSE), P_("DUO BASS", "BASS", S_DUOBASS), P_("RUBBER", "BASS", S_RUBBER),
+    P_("DRIVEN LEAD", "LEAD", S_DRIVENLEAD), P_("PORTAMENTO", "LEAD", S_PORTAMENTO), P_("VOWEL", "PAD", S_VOWEL),
+    P_("GLASS DUO", "KEYS", S_GLASSDUO), P_("TREMOLO KEYS", "KEYS", S_TREMKEYS), P_("SEQ RUN", "ARP", S_SEQRUN),
+    P_("GATED PAD", "ARP", S_GATEDPAD), P_("ZAP", "FX", S_ZAP), P_("NOISE HAT", "PERC", S_HIHAT),
 };
 const int KS_NPRESETS = (int)(sizeof KS_PRESETS / sizeof KS_PRESETS[0]);
 
