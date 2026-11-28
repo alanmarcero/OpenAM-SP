@@ -1,3 +1,56 @@
 # KONSEQUENT 37
 
-A two-note paraphonic analogue-modelling synthesizer by swtdr34mz. (Work in progress.)
+A two-note paraphonic analogue-modelling synthesizer by **swtdr34mz**: two oscillators with a continuous wave, a sub
+oscillator, pink noise, mixer feedback, a transistor-ladder filter with four slopes and MULTIDRIVE, two looping
+DAHDSR envelopes, two mod busses, DUO mode, glide, an arpeggiator and a 64-step sequencer.
+VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux, and (coming) the MPC.
+
+![KONSEQUENT 37](docs/panel.png)
+
+## Download
+
+[Releases](https://github.com/swtdr34mz-afk/Konsequent-37/releases) → the newest → **KONSEQUENT37-Windows.zip**,
+**KONSEQUENT37-macOS.zip** or **KONSEQUENT37-Linux.tar.gz**.
+
+## Installieren
+
+- **Windows:** Zip entpacken, den Ordner `KONSEQUENT 37.vst3` nach `C:\Program Files\Common Files\VST3\` kopieren,
+  in der DAW die Plugins neu einlesen. Hersteller: swtdr34mz.
+- **Mac:** Zip entpacken. `KONSEQUENT 37.vst3` nach `~/Library/Audio/Plug-Ins/VST3/`, `KONSEQUENT 37.component`
+  nach `~/Library/Audio/Plug-Ins/Components/` (Logic, Ableton als AU). Beim ersten Start meldet macOS ggf., dass der
+  Entwickler nicht verifiziert ist: Systemeinstellungen → Datenschutz & Sicherheit → *Trotzdem öffnen*.
+- **Linux:** `tar xzf KONSEQUENT37-Linux.tar.gz`; `KONSEQUENT 37.vst3` nach `~/.vst3/`, `KONSEQUENT 37.lv2` nach
+  `~/.lv2/` (Bitwig, Reaper, Ardour). `KONSEQUENT 37` ist die Standalone-App (JACK oder ALSA).
+
+## Bedienung
+
+- **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW für diesen
+  Parameter (MIDI Learn, Automation …).
+- **Drehschalter** (OCTAVE, SOURCE, PATTERN): ziehen oder Mausrad, eine Stufe pro Rast.
+- **Taster mit Wert** (RANGE, OSC, TYPE, DEST …): klicken weiter, Shift-Klick zurück.
+- **KNOB SHIFT** (zwischen den Hüllkurven): die vier Regler jeder Hüllkurve werden zu DELAY, HOLD, VEL AMT und
+  KB TRACK (die Beschriftung leuchtet orange).
+- **DUO MODE:** OSC 2 spielt eine eigene Note. KB CTRL: HI = OSC 2 die obere Taste, LO = die untere, OFF = OSC 2
+  bleibt als Drone stehen (FREQUENCY dann ±3 Oktaven).
+- **MOD 1 / MOD 2:** Quelle (TRI, SQR, SAW, RAMP, S+H oder EG/PGM), PITCH AMT (auf OSC 1, beide oder OSC 2),
+  FILTER AMT, MOD AMT auf das Ziel unter DEST. Im EDIT-Feld unten: wie stark Mod-Rad, Velocity und Aftertouch den
+  Bus skalieren (MOD 1 hört ab Werk aufs Mod-Rad), die PGM-Quelle und das PGM-Ziel.
+- **ARPEGGIATOR:** ON, LATCH, RATE (oder SYNC zur DAW), RANGE −2…+2 Oktaven, BACK/FORTH, INVERT, PATTERN UP / DWN /
+  ORDR / RND. **REC:** gespielte Tasten werden Schritte (bis 64), REST und TIE (unten im EDIT-Feld) fügen Pause und
+  Bindung ein, CLEAR löscht. **SEQ** + ON spielt die Sequenz ab, eine Taste transponiert sie. Die Sequenz wird mit
+  dem Projekt gespeichert.
+- **QUALITY** (oben rechts): ECO 1X, HIGH 2X (Standard), ULTRA 4X, MAX 8X, RENDER 8X – das Oversampling.
+- **SAVE** speichert den Sound unter einem Namen (`Dokumente/KONSEQUENT 37/Presets`, eine `.k37` je Sound).
+
+## The engine
+
+- `dsp/konsequent.h` — the interface: one `ks_t` per plugin instance (no globals).
+- `dsp/konsequent.c` — oscillators, mixer, ladder, MULTIDRIVE, envelopes, LFOs, glide, arpeggiator, sequencer.
+- `dsp/params_data.c`, `dsp/params.c` — the parameters; `dsp/presets.c` — the factory sounds.
+
+Test it: `cd tests && mkdir -p out && cc -O2 -o demo demo.c ../dsp/*.c -lm && ./demo`
+
+Unofficial and independent: KONSEQUENT 37 is its own instrument, not made, endorsed or supported by any synthesizer
+maker.
+
+License: MPL-2.0.

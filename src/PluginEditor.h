@@ -1,0 +1,180 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+/* KONSEQUENT 37's panel: brushed black aluminium between walnut cheeks, knurled knobs with spun-aluminium caps,
+ * rotary switches, backlit amber buttons, an OLED display. The main panel holds what you play with; the band below
+ * it (EDIT) holds what a hardware synth hides in its menus. Drawn at 1880 x 940 and scaled to the window. */
+#pragma once
+#include "PluginProcessor.h"
+
+juce::String ksValueText(int i, float v);
+
+namespace ks_ui {
+
+struct Fonts {
+    juce::Typeface::Ptr semi, bold, mono;
+    static Fonts &get();
+    static void release();
+    juce::Font label(float h) const;
+    juce::Font heading(float h) const;
+    juce::Font oled(float h) const;
+};
+
+class Panel;
+
+struct UiResources {
+    UiResources() = default;
+    ~UiResources();
+};
+
+/* a control on the panel: a parameter; with an alternative (KNOB SHIFT) it shows that one while shift is on */
+class Control : public juce::Component
+{
+public:
+    Control(Panel &p, int param, juce::String label);
+    int index() const;
+    float value() const;
+    void setValue(float v);
+    void begin();
+    void end();
+    bool changed();
+    juce::String label, altLabel;
+    int alt = -1;
+    juce::String shownLabel() const;
+protected:
+    bool hostMenu(const juce::MouseEvent &e);
+    bool menuClick = false;
+    Panel &panel;
+    int param;
+    float drawn = -100.0f;
+    int drawnIndex = -1;
+};
+
+class Knob : public Control
+{
+public:
+    Knob(Panel &p, int param, juce::String label, int size = 0);   /* size: 0 small, 1 big, 2 the cutoff */
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    void mouseDoubleClick(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
+    int size;
+    float diameter() const { return size == 2 ? 70.0f : size == 1 ? 50.0f : 38.0f; }
+    std::vector<juce::String> stepLabels;    /* a rotary switch: the names around it */
+    juce::String minText, maxText;           /* a scale's ends ("0" "10", "-5" "+5") */
+private:
+    float startV = 0;
+};
+
+/* a backlit button: a switch, one value of a choice (radio), a choice stepped through (cycle), or an action */
+class Button : public Control
+{
+public:
+    enum Kind { SWITCH, RADIO, CYCLE, ACTION };
+    Button(Panel &p, Kind k, int param, juce::String label, int radioValue = 0);
+    std::function<void()> onPress;
+    std::function<bool()> lit;
+    std::function<bool()> blink;
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    bool isLit() const;
+    bool showValue = true;                   /* CYCLE: the value under it */
+    Kind kind;
+    int radioValue;
+};
+
+/* a choice as a row of LEDs with their names over them (SLOPE 6 12 18 24); a click on one picks it */
+class LedRow : public Control
+{
+public:
+    LedRow(Panel &p, int param, std::vector<juce::String> names);
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    std::vector<juce::String> names;
+};
+
+class Display : public juce::Component
+{
+public:
+    explicit Display(Panel &p) : panel(p) {}
+    void paint(juce::Graphics &) override;
+private:
+    Panel &panel;
+};
+
+/* the sequence: its steps as cells (a note, a rest, a tie), the step playing lit */
+class SeqScreen : public juce::Component
+{
+public:
+    explicit SeqScreen(Panel &p) : panel(p) {}
+    void paint(juce::Graphics &) override;
+private:
+    Panel &panel;
+};
+
+/* the output, live, and the two envelopes and LFOs as bars */
+class Scope : public juce::Component
+{
+public:
+    explicit Scope(Panel &p) : panel(p) {}
+    void paint(juce::Graphics &) override;
+private:
+    Panel &panel;
+};
+
+void paintOled(juce::Graphics &g, juce::Rectangle<float> r);
+
+struct Module {
+    juce::String title;
+    int x, y, w, h;
+    bool edit = false;                       /* in the EDIT band */
+};
+
+class Panel : public juce::Component, private juce::Timer
+{
+public:
+    explicit Panel(KsProcessor &p);
+    void paint(juce::Graphics &) override;
+    void touched(int index);
+    KsProcessor &proc;
+    juce::Colour amber{ 0xffffa424 };
+    int lastTouched = -1;
+    juce::uint32 touchedAt = 0;
+    juce::uint32 blinkPhase = 0;
+    bool shift = false;                      /* KNOB SHIFT: the EG knobs are DELAY, HOLD, VEL AMT, KB TRACK */
+    static constexpr int W = 1880, H = 940, CHEEK = 44;
+private:
+    void timerCallback() override;
+    std::vector<std::unique_ptr<Control>> controls;
+    std::vector<Module> modules;
+    std::vector<Knob *> knobs;
+    std::vector<std::pair<juce::Point<float>, juce::String>> texts;   /* small printed labels */
+    Display display{ *this };
+    SeqScreen seqScreen{ *this };
+    Scope scope{ *this };
+    juce::Image tag, face, cheekL, cheekR;
+    void paintKnob(juce::Graphics &, Knob &);
+    Knob *knob(int param, const char *label, int x, int y, int size = 0);
+    Button *button(Button::Kind k, int param, const char *label, int x, int y, int radio = 0);
+    Button *action(const char *label, int x, int y, std::function<void()> f, std::function<bool()> lit = {});
+    void build();
+    int shownSeq = -2, shownLen = -1;
+    bool shownShift = false;
+};
+
+} // namespace ks_ui
+
+class KsEditor : public juce::AudioProcessorEditor
+{
+public:
+    explicit KsEditor(KsProcessor &);
+    void resized() override;
+    void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0a0a0b)); }
+    ks_ui::Panel &getPanel() { return panel; }
+private:
+    KsProcessor &proc;
+    juce::SharedResourcePointer<ks_ui::UiResources> resources;
+    ks_ui::Panel panel;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KsEditor)
+};

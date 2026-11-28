@@ -1,0 +1,162 @@
+# Builds KONSEQUENT 37 for Windows (VST3), the Mac (VST3, AU, Standalone; Apple Silicon and Intel) and Linux (VST3,
+# LV2, Standalone) on every push, checks it with pluginval, runs the engine's tests and renders the panel.
+# The zips are under the run's "Artifacts"; a tag v* (or a release published on GitHub) also puts them in its release.
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+env:
+  LINUX_DEPS: >-
+    libasound2-dev libjack-jackd2-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev
+    libxcomposite-dev libxrender-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev ninja-build
+
+jobs:
+  # the engine's tests (tests/demo.c): every factory sound, the sequencer, the slopes, the CPU; demo sounds as WAVs
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build and run
+        run: |
+          cd tests && mkdir -p out
+          cc -O2 -Wall -o demo demo.c ../dsp/konsequent.c ../dsp/params.c ../dsp/params_data.c ../dsp/presets.c -lm
+          ./demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KONSEQUENT37-demo-sounds
+          path: tests/out/*.wav
+
+  # the panel as pictures (tools/render): the look, checked without a DAW
+  panel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS
+      - name: render
+        run: |
+          cmake -S tools/render -B build-render -G Ninja
+          cmake --build build-render
+          mkdir -p shots
+          r=build-render/k37_render_artefacts/Release/k37_render
+          $r shots/panel.png 1 1.0
+          $r shots/panel-shift.png 1 1.0 shift
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KONSEQUENT37-panel
+          path: shots/*.png
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+          - os: macos-15-intel
+            name: macOS
+          - os: ubuntu-22.04
+            name: Linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS
+
+      - name: configure
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: build
+        shell: bash
+        run: cmake --build build --config Release --parallel 4
+
+      - name: pluginval (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          $p = Start-Process -FilePath pluginval/pluginval.exe -ArgumentList '--strictness-level','8','--timeout-ms','600000','--output-dir','pluginval-log','--validate','"build/Konsequent37_artefacts/Release/VST3/KONSEQUENT 37.vst3"' -Wait -PassThru -NoNewWindow
+          Get-ChildItem pluginval-log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName | Select-Object -Last 60 }
+          if ($p.ExitCode -ne 0) { throw "pluginval failed ($($p.ExitCode))" }
+
+      - name: pluginval (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip
+          unzip -q pluginval.zip
+          xvfb-run -a ./pluginval --strictness-level 8 --timeout-ms 600000 --validate "build/Konsequent37_artefacts/Release/VST3/KONSEQUENT 37.vst3"
+
+      - name: package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $a = "build/Konsequent37_artefacts/Release"
+          $o = "KONSEQUENT37-Windows"
+          New-Item -ItemType Directory -Force $o | Out-Null
+          Copy-Item -Recurse "$a/VST3/KONSEQUENT 37.vst3" $o/
+          Copy-Item README.md $o/
+          Compress-Archive -Path $o -DestinationPath KONSEQUENT37-Windows.zip
+
+      - name: auval (macOS)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/Konsequent37_artefacts/Release/AU/KONSEQUENT 37.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aumu K37x Swtd
+
+      - name: package (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          a="build/Konsequent37_artefacts/Release"
+          o=KONSEQUENT37-macOS
+          mkdir -p $o
+          cp -R "$a/VST3/KONSEQUENT 37.vst3" "$a/AU/KONSEQUENT 37.component" "$a/Standalone/KONSEQUENT 37.app" $o/
+          for b in $o/*.vst3 $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
+          lipo -info "$o/KONSEQUENT 37.vst3/Contents/MacOS/KONSEQUENT 37"
+          cp README.md $o/
+          ditto -c -k --sequesterRsrc --keepParent $o $o.zip
+
+      - name: package (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          a="build/Konsequent37_artefacts/Release"
+          o=KONSEQUENT37-Linux
+          mkdir -p $o
+          cp -R "$a/VST3/KONSEQUENT 37.vst3" "$a/LV2/KONSEQUENT 37.lv2" "$a/Standalone/KONSEQUENT 37" $o/
+          cp README.md $o/
+          tar czf $o.tar.gz $o
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KONSEQUENT37-${{ matrix.name }}
+          path: |
+            KONSEQUENT37-*.zip
+            KONSEQUENT37-*.tar.gz
+
+      - name: release
+        if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'release' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            KONSEQUENT37-*.zip
+            KONSEQUENT37-*.tar.gz
