@@ -7,6 +7,7 @@
  * scaled to the window. */
 #pragma once
 #include "PluginProcessor.h"
+#include "SectionZoom.h"
 
 juce::String ksValueText(int i, float v);
 
@@ -145,6 +146,7 @@ public:
     juce::uint32 blinkPhase = 0;
     bool shift = false;                      /* KNOB SHIFT: the EG knobs are DELAY, HOLD, VEL AMT, KB TRACK */
     static constexpr int W = 1880, H = 940, CHEEK = 44;
+    std::vector<szoom::Section> zoomSections() const;   /* (the section zoom: each module and its name) */
 private:
     void timerCallback() override;
     std::vector<std::unique_ptr<Control>> controls;
@@ -178,6 +180,7 @@ private:
     KsProcessor &proc;
     juce::SharedResourcePointer<ks_ui::UiResources> resources;
     ks_ui::Panel panel;
+    szoom::Driver zoom{*this, panel, (float)ks_ui::Panel::W, (float)ks_ui::Panel::H, juce::Colour(0xffffa424), juce::Colour(0xffeceded)};   /* (the section zoom) */
     bool ready = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KsEditor)
 };
