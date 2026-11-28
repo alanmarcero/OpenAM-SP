@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.4.0
+- New: section zoom. Click a section's name (MOD 2 or OSCILLATORS; a small magnifier shows under the mouse) and that section fills the window, sharp and fully playable - handy on small screens and laptops. The X, ESC, a click beside it or on its name again brings back the whole panel. (The MPC version stays as it is.)
+
 ## 0.3.0
 - The bass sound: cleaner gain staging (the filter and MULTIDRIVE no longer squash every sound into a square: low DRIVE warms, high DRIVE growls), the oscillators wander a little as analog ones do and their edges are softer, the saw has an analog ramp's slight curve, the mixer has more headroom and a warm, slightly asymmetric saturation past unity, the ladder keeps more of its low end at high resonance, the filter's key tracking follows the glide, and the VCA rounds the peaks.
 - All bass sounds revoiced: the note sounds where it is played (the sub oscillator under it, no longer over it), brighter, with soft note ends instead of clicks. 7 new ones: MOOG FAT, SUB PRESSURE, PUNCH FUNK, DIRTY GROWL, DEEP HOUSE, ROOT 12, DUB BASS.

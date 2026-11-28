@@ -668,6 +668,19 @@ void Panel::timerCallback()
     display.repaint();
 }
 
+/* the section zoom's sections: each module, its name in the middle of its top line (paint) */
+std::vector<szoom::Section> Panel::zoomSections() const
+{
+    std::vector<szoom::Section> v;
+    auto hf = Fonts::get().heading(11.5f);
+    for (auto &m : modules) {
+        float tw = juce::GlyphArrangement::getStringWidth(hf, m.title);
+        float cx = (float)m.x + (float)m.w * 0.5f, hy = (float)m.y + 9.0f;
+        v.push_back({{(float)m.x, (float)m.y, (float)m.w, (float)m.h}, {cx - tw * 0.5f - 4.0f, hy - 8.0f, tw + 8.0f + 14.0f, 16.0f}});
+    }
+    return v;
+}
+
 /* ----------------------------------------------------------------------------------- editor --- */
 KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
@@ -675,6 +688,7 @@ KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
        the editor on their own and would otherwise overwrite it with their minimum */
     const float s = juce::jlimit(0.4f, 1.5f, proc.uiScale.load());
     addAndMakeVisible(panel);
+    zoom.setSections(panel.zoomSections());   /* (the section zoom: a click on a module's name) */
     setResizable(true, true);
     getConstrainer()->setFixedAspectRatio((double)ks_ui::Panel::W / ks_ui::Panel::H);
     setResizeLimits(ks_ui::Panel::W * 2 / 5, ks_ui::Panel::H * 2 / 5, ks_ui::Panel::W * 3 / 2, ks_ui::Panel::H * 3 / 2);
@@ -687,6 +701,6 @@ KsEditor::~KsEditor() { KsProcessor::rememberScale(proc.uiScale.load()); }
 void KsEditor::resized()
 {
     float s = (float)getWidth() / (float)ks_ui::Panel::W;
-    panel.setTransform(juce::AffineTransform::scale(s));
+    zoom.resized();                          /* (the panel's scale, or the zoomed module's) */
     if (ready) proc.uiScale.store(s);    /* (not the sizes the editor passes through while it is made) */
 }
