@@ -52,7 +52,9 @@ public:
 
     /* from the editor (the audio thread picks them up) */
     std::atomic<int> restRequest{0}, tieRequest{0}, clearRequest{0}, panicRequest{0};
-    std::atomic<float> uiScale{0.7f};
+    std::atomic<float> uiScale{0.7f};         /* the window's size (the panel's scale), saved with the project */
+    static float lastScale();                 /* the size last used (a new instance opens at it) */
+    static void rememberScale(float s);
     juce::MidiKeyboardState keyboardState;    /* (the standalone's keys, from the computer keyboard) */
 
     /* for the panel (written each block) */

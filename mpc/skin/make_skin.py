@@ -229,11 +229,11 @@ def main(argv):
             for col, pid in enumerate(ids_):
                 if pid:
                     q[13 + col - 4 * row] = handle_of[pid]
-        key = page["key"]
+        key, sub = page["key"], page.get("sub", 0)
         tabs.append(O(("version", 1), ("tabName", page["name"]), ("fnKeyIndex", key),
-                      ("fnKeySubIndex", 0), ("componentDefinition", component([], kids)),
+                      ("fnKeySubIndex", sub), ("componentDefinition", component([], kids)),
                       ("qlinkBoundsData", [box(r) for r in rects])))
-        qmaps.append(O(("Tab", key + 1), ("SubTab", 1), ("Bank Direction", "RowTopDown"),
+        qmaps.append(O(("Tab", key + 1), ("SubTab", sub + 1), ("Bank Direction", "RowTopDown"),
                        ("Q-Links", O(*[("Q-Link %d" % n, q.get(n, -1)) for n in range(1, 17)]))))
 
     repl = [O(("key", "Parameter %d" % k), ("value", v)) for k, v in sorted(names.items())]

@@ -10,36 +10,36 @@
 static const ks_set_t S_INIT[] = { E };
 
 /* ------------------------------------------------------------------- BASS --- */
-static const ks_set_t S_FOUNDATION[] = {   /* the classic: two saws and the sub, the ladder closing */
-    { P_MX_O1, 0.6f }, { P_MX_O2, 0.55f }, { P_MX_SUB, 0.55f }, { P_O2_FREQ, 0.503f }, { P_O2_OCT, OCT_16 },
-    { P_CUTOFF, 0.28f }, { P_RES, 0.22f }, { P_EGAMT, 0.78f }, { P_DRIVE, 0.25f },
-    FEG(0.0f, 0.42f, 0.25f, 0.3f), AEG(0.0f, 0.5f, 0.9f, 0.22f), E };
+static const ks_set_t S_FOUNDATION[] = {   /* the classic: two saws (one an octave down) and a little sub, the ladder closing */
+    { P_MX_O1, 0.56f }, { P_MX_O2, 0.46f }, { P_MX_SUB, 0.3f }, { P_O2_FREQ, 0.503f }, { P_O2_OCT, OCT_16 },
+    { P_CUTOFF, 0.4f }, { P_RES, 0.2f }, { P_EGAMT, 0.74f }, { P_DRIVE, 0.22f },
+    FEG(0.0f, 0.56f, 0.3f, 0.3f), AEG(0.0f, 0.5f, 0.9f, 0.34f), E };
 static const ks_set_t S_GROWL[] = {
-    { P_O1_WAVE, 0.45f }, { P_O2_WAVE, 0.33f }, { P_MX_O1, 0.65f }, { P_MX_O2, 0.6f }, { P_MX_SUB, 0.5f },
-    { P_O2_BEAT, 0.56f }, { P_MX_FB, 0.45f }, { P_CUTOFF, 0.24f }, { P_RES, 0.4f }, { P_EGAMT, 0.8f },
-    { P_DRIVE, 0.62f }, FEG(0.0f, 0.38f, 0.3f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.2f), E };
+    { P_O1_WAVE, 0.45f }, { P_O2_WAVE, 0.33f }, { P_MX_O1, 0.58f }, { P_MX_O2, 0.5f }, { P_MX_SUB, 0.3f },
+    { P_O2_BEAT, 0.56f }, { P_MX_FB, 0.4f }, { P_CUTOFF, 0.33f }, { P_RES, 0.36f }, { P_EGAMT, 0.78f },
+    { P_DRIVE, 0.55f }, FEG(0.0f, 0.54f, 0.32f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
 static const ks_set_t S_REESE[] = {
-    { P_MX_O1, 0.6f }, { P_MX_O2, 0.6f }, { P_O2_BEAT, 0.62f }, { P_O2_OCT, OCT_8 }, { P_MX_SUB, 0.45f },
-    { P_CUTOFF, 0.42f }, { P_RES, 0.15f }, { P_EGAMT, 0.6f }, { P_DRIVE, 0.35f }, { P_SLOPE, SL_12 },
-    FEG(0.05f, 0.6f, 0.6f, 0.4f), AEG(0.02f, 0.5f, 1.0f, 0.3f), E };
+    { P_MX_O1, 0.56f }, { P_MX_O2, 0.56f }, { P_O2_BEAT, 0.62f }, { P_O2_OCT, OCT_8 }, { P_MX_SUB, 0.28f },
+    { P_CUTOFF, 0.44f }, { P_RES, 0.15f }, { P_EGAMT, 0.6f }, { P_DRIVE, 0.32f }, { P_SLOPE, SL_12 },
+    FEG(0.05f, 0.6f, 0.6f, 0.4f), AEG(0.02f, 0.5f, 1.0f, 0.34f), E };
 static const ks_set_t S_PLUCKBASS[] = {
-    { P_O1_WAVE, 0.62f }, { P_MX_O1, 0.6f }, { P_MX_SUB, 0.6f }, { P_CUTOFF, 0.18f }, { P_RES, 0.48f },
-    { P_EGAMT, 0.84f }, { P_DRIVE, 0.2f }, FEG(0.0f, 0.3f, 0.0f, 0.28f), AEG(0.0f, 0.42f, 0.0f, 0.32f), E };
+    { P_O1_WAVE, 0.62f }, { P_MX_O1, 0.6f }, { P_MX_SUB, 0.32f }, { P_CUTOFF, 0.26f }, { P_RES, 0.44f },
+    { P_EGAMT, 0.82f }, { P_DRIVE, 0.2f }, FEG(0.0f, 0.46f, 0.0f, 0.28f), AEG(0.0f, 0.44f, 0.0f, 0.34f), E };
 static const ks_set_t S_ACIDLINE[] = {
     { P_O1_WAVE, 1.0f / 3.0f }, { P_MX_O1, 0.62f }, { P_CUTOFF, 0.26f }, { P_RES, 0.62f }, { P_EGAMT, 0.8f },
     { P_DRIVE, 0.48f }, { P_SLOPE, SL_18 }, { P_GL_ON, 1 }, { P_GL_TIME, 0.22f }, { P_GL_LEGATO, 1 }, { P_GL_TYPE, GT_LCT },
-    FEG(0.0f, 0.36f, 0.05f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.15f), E };
-static const ks_set_t S_SUBQUAKE[] = {
-    { P_O1_WAVE, 0.0f }, { P_MX_O1, 0.55f }, { P_MX_SUB, 0.7f }, { P_O1_OCT, OCT_16 }, { P_CUTOFF, 0.35f },
-    { P_EGAMT, 0.6f }, { P_DRIVE, 0.3f }, FEG(0.0f, 0.4f, 0.2f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.25f), E };
+    FEG(0.0f, 0.36f, 0.05f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
+static const ks_set_t S_SUBQUAKE[] = {   /* a round sub: the triangle and the sub oscillator under it */
+    { P_O1_WAVE, 0.0f }, { P_MX_O1, 0.62f }, { P_MX_SUB, 0.4f }, { P_CUTOFF, 0.4f },
+    { P_EGAMT, 0.58f }, { P_DRIVE, 0.22f }, FEG(0.0f, 0.5f, 0.3f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
 static const ks_set_t S_WOBBLE[] = {
-    { P_MX_O1, 0.6f }, { P_MX_O2, 0.6f }, { P_O2_WAVE, 0.6f }, { P_MX_SUB, 0.55f }, { P_CUTOFF, 0.22f }, { P_RES, 0.42f },
-    { P_DRIVE, 0.55f }, { M1(M_SYNC), 1 }, { M1(M_RATE), 0.55f }, { M1(M_FILTER), 0.92f }, { M1(M_MW), 0.0f },
-    { M1(M_SOURCE), SRC_TRI }, AEG(0.0f, 0.5f, 1.0f, 0.2f), E };
+    { P_MX_O1, 0.56f }, { P_MX_O2, 0.52f }, { P_O2_WAVE, 0.6f }, { P_MX_SUB, 0.32f }, { P_CUTOFF, 0.26f }, { P_RES, 0.4f },
+    { P_DRIVE, 0.5f }, { M1(M_SYNC), 1 }, { M1(M_RATE), 0.55f }, { M1(M_FILTER), 0.92f }, { M1(M_MW), 0.0f },
+    { M1(M_SOURCE), SRC_TRI }, AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
 static const ks_set_t S_FMBASS[] = {
-    { P_O1_WAVE, 0.0f }, { P_MX_O1, 0.65f }, { P_MX_SUB, 0.5f }, { P_CUTOFF, 0.3f }, { P_EGAMT, 0.75f }, { P_RES, 0.2f },
+    { P_O1_WAVE, 0.0f }, { P_MX_O1, 0.62f }, { P_MX_SUB, 0.3f }, { P_CUTOFF, 0.34f }, { P_EGAMT, 0.74f }, { P_RES, 0.2f },
     { M1(M_HI), 1 }, { M1(M_RATE), 0.62f }, { M1(M_KBTRK), 0.5f }, { M1(M_FILTER), 0.74f }, { M1(M_MW), 0.0f },
-    { M1(M_SOURCE), SRC_TRI }, { M1(M_KBRESET), 1 }, FEG(0.0f, 0.36f, 0.1f, 0.3f), AEG(0.0f, 0.45f, 0.8f, 0.2f), E };
+    { M1(M_SOURCE), SRC_TRI }, { M1(M_KBRESET), 1 }, FEG(0.0f, 0.5f, 0.2f, 0.3f), AEG(0.0f, 0.45f, 0.8f, 0.34f), E };
 
 /* ------------------------------------------------------------------- LEAD --- */
 static const ks_set_t S_SOLOLEAD[] = {
@@ -134,15 +134,15 @@ static const ks_set_t S_SNARE[] = {
 
 /* ------------------------------------------------------------- more of each --- */
 static const ks_set_t S_DEEPPULSE[] = {   /* a round bass from the narrow pulse, the 12 dB slope */
-    { P_O1_WAVE, 0.86f }, { P_MX_O1, 0.62f }, { P_MX_SUB, 0.6f }, { P_SLOPE, SL_12 }, { P_CUTOFF, 0.3f }, { P_RES, 0.18f },
-    { P_EGAMT, 0.7f }, FEG(0.0f, 0.4f, 0.2f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.2f), E };
+    { P_O1_WAVE, 0.86f }, { P_MX_O1, 0.62f }, { P_MX_SUB, 0.32f }, { P_SLOPE, SL_12 }, { P_CUTOFF, 0.36f }, { P_RES, 0.18f },
+    { P_EGAMT, 0.7f }, FEG(0.0f, 0.54f, 0.28f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
 static const ks_set_t S_DUOBASS[] = {   /* DUO: the low key and a held drone fifth */
-    { P_DUO, 1 }, { P_KBCTRL, KC_HI }, { P_MX_O1, 0.62f }, { P_MX_O2, 0.5f }, { P_O2_OCT, OCT_16 }, { P_MX_SUB, 0.45f },
-    { P_CUTOFF, 0.3f }, { P_RES, 0.25f }, { P_EGAMT, 0.72f }, { P_DRIVE, 0.4f }, FEG(0.0f, 0.42f, 0.25f, 0.3f),
-    AEG(0.0f, 0.5f, 1.0f, 0.25f), E };
+    { P_DUO, 1 }, { P_KBCTRL, KC_HI }, { P_MX_O1, 0.58f }, { P_MX_O2, 0.46f }, { P_O2_OCT, OCT_16 }, { P_MX_SUB, 0.26f },
+    { P_CUTOFF, 0.35f }, { P_RES, 0.24f }, { P_EGAMT, 0.72f }, { P_DRIVE, 0.36f }, FEG(0.0f, 0.56f, 0.3f, 0.3f),
+    AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
 static const ks_set_t S_RUBBER[] = {
-    { P_O1_WAVE, 0.15f }, { P_MX_O1, 0.65f }, { P_MX_SUB, 0.4f }, { P_CUTOFF, 0.22f }, { P_RES, 0.55f }, { P_EGAMT, 0.78f },
-    { P_GL_ON, 1 }, { P_GL_TIME, 0.25f }, { P_GL_TYPE, GT_EXP }, FEG(0.0f, 0.34f, 0.15f, 0.3f), AEG(0.0f, 0.45f, 0.9f, 0.2f), E };
+    { P_O1_WAVE, 0.15f }, { P_MX_O1, 0.64f }, { P_MX_SUB, 0.26f }, { P_CUTOFF, 0.3f }, { P_RES, 0.5f }, { P_EGAMT, 0.76f },
+    { P_GL_ON, 1 }, { P_GL_TIME, 0.25f }, { P_GL_TYPE, GT_EXP }, FEG(0.0f, 0.5f, 0.22f, 0.3f), AEG(0.0f, 0.45f, 0.9f, 0.34f), E };
 static const ks_set_t S_DRIVENLEAD[] = {
     { P_MX_O1, 0.7f }, { P_MX_O2, 0.65f }, { P_O2_FREQ, 0.5f + 5.0f / 14.0f }, { P_CUTOFF, 0.52f }, { P_RES, 0.3f },
     { P_DRIVE, 0.75f }, { P_EGAMT, 0.62f }, { P_GL_ON, 1 }, { P_GL_TIME, 0.22f }, { M1(M_PITCH), 0.56f },
@@ -175,6 +175,50 @@ static const ks_set_t S_ZAP[] = {
 static const ks_set_t S_HIHAT[] = {
     { P_ON_O1, 0 }, { P_MX_NOISE, 0.8f }, { P_CUTOFF, 0.9f }, { P_SLOPE, SL_6 }, AEG(0.0f, 0.2f, 0.0f, 0.2f), E };
 
+/* ------------------------------------------------------------ the core: basses --- */
+static const ks_set_t S_MOOGFAT[] = {   /* a saw and a square a few cents apart, a little sub, the mixer warm into the ladder */
+    { P_O1_WAVE, 1.0f / 3.0f }, { P_O2_WAVE, 2.0f / 3.0f }, { P_O2_FREQ, 0.503f },
+    { P_MX_O1, 0.58f }, { P_MX_O2, 0.5f }, { P_MX_SUB, 0.32f }, { P_CUTOFF, 0.42f }, { P_RES, 0.2f }, { P_EGAMT, 0.76f },
+    { P_DRIVE, 0.28f }, { P_KBTRACK, 0.5f }, FEG(0.0f, 0.56f, 0.3f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
+static const ks_set_t S_SUBPRESSURE[] = {   /* a clean, round sub: the triangle and the sub oscillator, the filter half open */
+    { P_O1_WAVE, 0.08f }, { P_MX_O1, 0.62f }, { P_MX_SUB, 0.4f }, { P_CUTOFF, 0.5f }, { P_RES, 0.05f },
+    { P_EGAMT, 0.58f }, { P_DRIVE, 0.1f }, FEG(0.0f, 0.5f, 0.4f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
+static const ks_set_t S_PUNCHFUNK[] = {   /* a snappy pulse with legato glide */
+    { P_O1_WAVE, 0.78f }, { P_MX_O1, 0.62f }, { P_MX_SUB, 0.26f }, { P_CUTOFF, 0.34f }, { P_RES, 0.34f }, { P_EGAMT, 0.82f },
+    { P_DRIVE, 0.26f }, { P_GL_ON, 1 }, { P_GL_LEGATO, 1 }, { P_GL_TIME, 0.2f }, { EF(E_VEL), 0.7f },
+    FEG(0.0f, 0.48f, 0.2f, 0.25f), AEG(0.0f, 0.42f, 0.7f, 0.34f), E };
+static const ks_set_t S_DIRTYGROWL[] = {   /* feedback into the mixer, MULTIDRIVE high: a bass with teeth */
+    { P_MX_O1, 0.6f }, { P_MX_O2, 0.52f }, { P_O2_BEAT, 0.56f }, { P_MX_SUB, 0.28f }, { P_MX_FB, 0.5f },
+    { P_CUTOFF, 0.37f }, { P_RES, 0.3f }, { P_EGAMT, 0.76f }, { P_DRIVE, 0.54f }, FEG(0.0f, 0.54f, 0.32f, 0.28f),
+    AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
+static const ks_set_t S_DEEPHOUSE[] = {
+    { P_O1_WAVE, 2.0f / 3.0f }, { P_MX_O1, 0.62f }, { P_MX_SUB, 0.3f }, { P_CUTOFF, 0.34f }, { P_RES, 0.3f }, { P_EGAMT, 0.72f },
+    { P_SLOPE, SL_24 }, { P_DRIVE, 0.2f }, FEG(0.0f, 0.5f, 0.22f, 0.3f), AEG(0.0f, 0.44f, 0.6f, 0.34f), E };
+static const ks_set_t S_ROOT12[] = {   /* one saw and the sub through the 12 dB slope: open, woody */
+    { P_MX_O1, 0.62f }, { P_MX_SUB, 0.3f }, { P_SLOPE, SL_12 }, { P_CUTOFF, 0.34f }, { P_RES, 0.15f }, { P_EGAMT, 0.7f },
+    { P_DRIVE, 0.22f }, FEG(0.0f, 0.56f, 0.32f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
+static const ks_set_t S_DUBBASS[] = {   /* round, a dark plate behind it */
+    { P_O1_WAVE, 0.15f }, { P_MX_O1, 0.62f }, { P_MX_SUB, 0.34f }, { P_CUTOFF, 0.42f }, { P_RES, 0.2f }, { P_EGAMT, 0.64f },
+    { P_RV_ON, 1 }, { P_RV_DECAY, 0.4f }, { P_RV_TONE, 0.3f }, { P_RV_MIX, 0.2f }, FEG(0.0f, 0.54f, 0.3f, 0.3f), AEG(0.0f, 0.5f, 1.0f, 0.34f), E };
+
+/* ------------------------------------------------------------ with the effects --- */
+static const ks_set_t S_SPACELEAD[] = {
+    { P_MX_O1, 0.6f }, { P_MX_O2, 0.55f }, { P_O2_FREQ, 0.506f }, { P_CUTOFF, 0.5f }, { P_RES, 0.25f }, { P_EGAMT, 0.62f },
+    { P_GL_ON, 1 }, { P_GL_TIME, 0.25f }, { M1(M_PITCH), 0.56f }, { P_RV_ON, 1 }, { P_RV_DECAY, 0.62f }, { P_RV_MIX, 0.3f },
+    FEG(0.02f, 0.5f, 0.55f, 0.4f), AEG(0.01f, 0.5f, 1.0f, 0.4f), E };
+static const ks_set_t S_SHIMMER[] = {   /* a drone into the cathedral */
+    { P_DUO, 1 }, { P_KBCTRL, KC_HI }, { P_O1_WAVE, 0.1f }, { P_O2_WAVE, 0.2f }, { P_MX_O1, 0.5f }, { P_MX_O2, 0.5f },
+    { P_CUTOFF, 0.5f }, { P_RES, 0.15f }, { P_RV_ON, 1 }, { P_RV_TYPE, RV_CATHEDRAL }, { P_RV_DECAY, 0.8f },
+    { P_RV_MIX, 0.5f }, { P_RV_MOD, 0.5f },
+    AEG(0.55f, 0.6f, 1.0f, 0.7f), E };
+static const ks_set_t S_PLATEKEYS[] = {
+    { P_O1_WAVE, 0.3f }, { P_MX_O1, 0.6f }, { P_MX_SUB, 0.25f }, { P_CUTOFF, 0.45f }, { P_EGAMT, 0.66f }, { P_RV_ON, 1 },
+    { P_RV_DECAY, 0.45f }, { P_RV_MIX, 0.28f }, FEG(0.0f, 0.45f, 0.25f, 0.4f), AEG(0.0f, 0.55f, 0.4f, 0.45f), E };
+static const ks_set_t S_FROZEN[] = {   /* DECAY at HOLD: play, and the space stays */
+    { P_O1_WAVE, 0.0f }, { P_MX_O1, 0.55f }, { P_MX_O2, 0.4f }, { P_O2_OCT, OCT_4 }, { P_CUTOFF, 0.55f }, { P_RV_ON, 1 },
+    { P_RV_TYPE, RV_CATHEDRAL }, { P_RV_DECAY, 1.0f }, { P_RV_MIX, 0.55f }, { P_RV_TONE, 0.45f },
+    AEG(0.2f, 0.5f, 1.0f, 0.5f), E };
+
 #define P_(n, c, s) { n, c, s }
 const ks_preset_t KS_PRESETS[] = {
     P_("INIT", "INIT", S_INIT),
@@ -192,6 +236,10 @@ const ks_preset_t KS_PRESETS[] = {
     P_("DRIVEN LEAD", "LEAD", S_DRIVENLEAD), P_("PORTAMENTO", "LEAD", S_PORTAMENTO), P_("VOWEL", "PAD", S_VOWEL),
     P_("GLASS DUO", "KEYS", S_GLASSDUO), P_("TREMOLO KEYS", "KEYS", S_TREMKEYS), P_("SEQ RUN", "ARP", S_SEQRUN),
     P_("GATED PAD", "ARP", S_GATEDPAD), P_("ZAP", "FX", S_ZAP), P_("NOISE HAT", "PERC", S_HIHAT),
+    P_("MOOG FAT", "BASS", S_MOOGFAT), P_("SUB PRESSURE", "BASS", S_SUBPRESSURE), P_("PUNCH FUNK", "BASS", S_PUNCHFUNK),
+    P_("DIRTY GROWL", "BASS", S_DIRTYGROWL), P_("DEEP HOUSE", "BASS", S_DEEPHOUSE), P_("ROOT 12", "BASS", S_ROOT12),
+    P_("DUB BASS", "BASS", S_DUBBASS), P_("SPACE LEAD", "LEAD", S_SPACELEAD), P_("SHIMMER", "PAD", S_SHIMMER),
+    P_("PLATE KEYS", "KEYS", S_PLATEKEYS), P_("FROZEN", "FX", S_FROZEN),
 };
 const int KS_NPRESETS = (int)(sizeof KS_PRESETS / sizeof KS_PRESETS[0]);
 

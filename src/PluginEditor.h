@@ -2,7 +2,9 @@
  * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
 /* KONSEQUENT 37's panel: brushed black aluminium between walnut cheeks, knurled knobs with spun-aluminium caps,
  * rotary switches, backlit amber buttons, an OLED display. The main panel holds what you play with; the band below
- * it (EDIT) holds what a hardware synth hides in its menus. Drawn at 1880 x 940 and scaled to the window. */
+ * it (EDIT) holds what a hardware synth hides in its menus, and at its right the REVERB. Over it all the life of an
+ * instrument that gets played: dust, smudges, scratches, every knob a little different. Drawn at 1880 x 940 and
+ * scaled to the window. */
 #pragma once
 #include "PluginProcessor.h"
 
@@ -113,14 +115,13 @@ private:
     Panel &panel;
 };
 
-/* the output, live, and the two envelopes and LFOs as bars */
-class Scope : public juce::Component
+/* the dust, the smudges and the scratches, over everything (no mouse: the controls under it take it) */
+class Grime : public juce::Component
 {
 public:
-    explicit Scope(Panel &p) : panel(p) {}
+    Grime() { setInterceptsMouseClicks(false, false); }
     void paint(juce::Graphics &) override;
-private:
-    Panel &panel;
+    juce::Image img;
 };
 
 void paintOled(juce::Graphics &g, juce::Rectangle<float> r);
@@ -152,7 +153,7 @@ private:
     std::vector<std::pair<juce::Point<float>, juce::String>> texts;   /* small printed labels */
     Display display{ *this };
     SeqScreen seqScreen{ *this };
-    Scope scope{ *this };
+    Grime grime;
     juce::Image tag, face, cheekL, cheekR;
     void paintKnob(juce::Graphics &, Knob &);
     Knob *knob(int param, const char *label, int x, int y, int size = 0);
@@ -169,6 +170,7 @@ class KsEditor : public juce::AudioProcessorEditor
 {
 public:
     explicit KsEditor(KsProcessor &);
+    ~KsEditor() override;
     void resized() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0a0a0b)); }
     ks_ui::Panel &getPanel() { return panel; }
@@ -176,5 +178,6 @@ private:
     KsProcessor &proc;
     juce::SharedResourcePointer<ks_ui::UiResources> resources;
     ks_ui::Panel panel;
+    bool ready = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KsEditor)
 };

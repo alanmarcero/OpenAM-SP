@@ -61,6 +61,8 @@ void ks_value_text(int i, float v, char *out, int len)
     case P_GL_TIME: time_text(0.001f * powf(10000.0f, v) - 0.001f, out, len); return;
     case P_AR_RATE: snprintf(out, (size_t)len, "%.0f BPM", 2.0f + 278.0f * v); return;
     case P_AR_GATE: case P_AR_SWING: snprintf(out, (size_t)len, "%.0f%%", v * 100.0f); return;
+    case P_RV_DECAY: if (v > 0.985f) snprintf(out, (size_t)len, "HOLD"); else time_text(0.4f * powf(100.0f, v / 0.98f), out, len); return;
+    case P_RV_TONE: hz_text(1200.0f * powf(15.0f, v), out, len); return;
     case P_MX_O1: case P_MX_SUB: case P_MX_O2: case P_MX_NOISE: case P_MX_FB: case P_RES: case P_DRIVE: case P_VOLUME:
         snprintf(out, (size_t)len, "%.1f", v * 10.0f); return;
     default: break;

@@ -4,6 +4,7 @@
  * mixer and its feedback, the ladder and MULTIDRIVE run oversampled; the envelopes, the LFOs, glide, the arpeggiator
  * and the sequencer run once a sample at the output rate. */
 #include "konsequent.h"
+#include "fx.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -107,6 +108,11 @@ struct ks {
     ks_step_t seq[KS_SEQ_MAX];
     int seq_len, seq_pos, seq_base;
     float out_gain;
+    /* the analog parts */
+    float drift[2][2];                   /* each oscillator's slow wander (two smoothing stages) */
+    float o1lp, o2lp, mxhp;              /* the oscillators' edges, the mixer's coupling */
+    fx_t *fx;
+    int fx_trig;                         /* an attack (for the reverb's SWELL) */
 };
 
 /* ------------------------------------------------------------------ parameters --- */
@@ -149,12 +155,14 @@ ks_t *ks_new(float sr)
     k->seq_pos = -1;
     k->n1 = k->n2 = 48;
     k->c1 = k->c2 = k->t1 = k->t2 = 48.0f;
+    k->ph2 = 0.37f;                      /* (the two oscillators free-running, not starting in step) */
     k->host_bpm = 0;
+    k->fx = fx_new(sr > 1000.0f ? sr : 44100.0f);
     ks_set_rate(k, sr);
     ks_defaults(k);
     return k;
 }
-void ks_free(ks_t *k) { free(k); }
+void ks_free(ks_t *k) { if (k) { fx_free(k->fx); free(k); } }
 
 void ks_set_rate(ks_t *k, float sr)
 {
@@ -162,6 +170,7 @@ void ks_set_rate(ks_t *k, float sr)
     k->os = 0;
     set_os(k);
     k->smooth = 1.0f - expf(-1.0f / (0.004f * k->sr));
+    if (k->fx) fx_set_rate(k->fx, k->sr);
     ks_all_off(k);
 }
 
@@ -176,6 +185,7 @@ static void env_trigger(ks_t *k, env_t *e, int which)
     if (reset) e->lvl = 0.0f;
     e->t = 0;
     int delay = E[E_DELAY] > 0.001f && (!which || E[E_LOOP] > 0.5f);   /* (the amp EG's delay: only when it loops) */
+    if (which) k->fx_trig = 1;
     e->stage = delay ? ST_DELAY : ST_ATTACK;
 }
 
@@ -331,7 +341,9 @@ void ks_all_off(ks_t *k)
     memset(k->y, 0, sizeof k->y); memset(k->ty, 0, sizeof k->ty);
     k->fbz = k->mixfb = k->fblp = k->dcx = k->dcy = 0;
     memset(k->hb, 0, sizeof k->hb);
+    k->o1lp = k->o2lp = k->mxhp = 0;
     k->seq_pos = -1;
+    if (k->fx) fx_clear(k->fx);
 }
 
 /* ---------------------------------------------------------------------- sequencer --- */
@@ -659,10 +671,19 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         int bd = (int)k->p[P_BEND_DEST];
         float fine = bip(P[P_FINE]);
         float drone = k->p[P_DUO] > 0.5f && (int)k->p[P_KBCTRL] == KC_OFF;
-        float n1 = k->c1 + ((float)(int)k->p[P_O1_OCT] - 1.0f) * 12.0f + fine + ms.pitch1 + (bd == BD_OSC1 || bd == BD_BOTH ? bend : 0);
+        /* each oscillator's slow analog wander: white noise smoothed twice (about 2 cents) */
+        {
+            const float a = 2.0f * PI_F * 0.6f * dt;
+            for (int o = 0; o < 2; o++) {
+                k->drift[o][0] += (rndf(&k->seed) * 7.0f - k->drift[o][0]) * a;
+                k->drift[o][1] += (k->drift[o][0] - k->drift[o][1]) * a;
+            }
+        }
+        float n1 = k->c1 + ((float)(int)k->p[P_O1_OCT] - 1.0f) * 12.0f + fine + ms.pitch1 + k->drift[0][1] * 0.02f * 12.0f +
+                   (bd == BD_OSC1 || bd == BD_BOTH ? bend : 0);
         float base2 = k->p[P_DUO] > 0.5f ? (drone ? 48.0f : k->c2) : k->c1;
         float n2 = base2 + ((float)(int)k->p[P_O2_OCT] - 1.0f) * 12.0f + fine + ms.pitch2 +
-                   bip(P[P_O2_FREQ]) * (drone ? 36.0f : 7.0f) + (bd == BD_OSC2 || bd == BD_BOTH ? bend : 0);
+                   bip(P[P_O2_FREQ]) * (drone ? 36.0f : 7.0f) + k->drift[1][1] * 0.02f * 12.0f + (bd == BD_OSC2 || bd == BD_BOTH ? bend : 0);
         float f1 = clampf(mtof(n1), 1.0f, 0.45f * k->osr);
         float f2 = clampf(mtof(n2) + bip(P[P_O2_BEAT]) * 3.5f + ms.beat, 0.5f, 0.45f * k->osr);
         float dt1 = f1 * odt, dt2 = f2 * odt;
@@ -680,7 +701,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         float vel_f = 1.0f - P[EF(E_VEL)] * (1.0f - k->vel);
         float ea = clampf(bip(P[P_EGAMT]) + ms.egamt * 2.0f, -1, 1);
         float oct = P[P_CUTOFF] * 9.966f + (curve2(ea) * 0.6f + ea * 0.4f) * 9.0f * fenv * vel_f +
-                    ((float)k->n1 - 48.0f) / 12.0f * P[P_KBTRACK] * 2.0f + ms.cutoff + k->at * 0.0f;
+                    (k->c1 - 48.0f) / 12.0f * P[P_KBTRACK] * 2.0f + ms.cutoff;   /* (the key tracking follows the glide, as the hardware's CV does) */
         float hz = 20.0f * exp2f(clampf(oct, -1.0f, 10.2f));
         hz = clampf(hz, 8.0f, 0.42f * k->osr);
         float wc = PI_F * hz * odt;
@@ -691,6 +712,8 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         int slope = (int)k->p[P_SLOPE];
         float drive = clampf(P[P_DRIVE] + ms.drive, 0, 1);
 
+        const float edge = 1.0f - expf(-2.0f * PI_F * 15000.0f * odt);   /* (the VCOs' edges, a hair rounded) */
+        const float couple = 1.0f - expf(-2.0f * PI_F * 9.0f * odt);     /* (the mixer's coupling: squares sag a little) */
         float acc[MAXOS];
         for (int s = 0; s < os; s++) {
             /* OSC 1 and its wave: triangle -> saw -> square -> narrow pulse */
@@ -699,6 +722,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             {
                 float pw = w1 < 2.0f / 3.0f ? 0.5f : 0.5f - 0.44f * (w1 - 2.0f / 3.0f) * 3.0f;
                 float saw = 2.0f * p1 - 1.0f - blep(p1, dt1);
+                saw += 0.07f * (saw * saw - 0.3333f);   /* (an analog ramp's slight curve: a touch of even harmonics) */
                 float q = p1 + 1.0f - pw; q -= floorf(q);
                 float sq = (p1 < pw ? 1.0f : -1.0f) + blep(p1, dt1) - blep(q, dt1) - (2.0f * pw - 1.0f);
                 float tri = 1.0f - 4.0f * fabsf(p1 - 0.5f);
@@ -708,6 +732,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
                 else if (w1 < 2.0f / 3.0f) { float x = (w1 - 1.0f / 3.0f) * 3.0f; o1 = saw * (1.0f - x) + sq * x * 0.85f; }
                 else o1 = sq * 0.85f;
             }
+            k->o1lp += (o1 - k->o1lp) * edge; o1 = k->o1lp;
             /* the sub: a square an octave under OSC 1 (it flips each time OSC 1 wraps) */
             float subv = k->sub_sign;
             {
@@ -724,6 +749,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             {
                 float pw = w2 < 2.0f / 3.0f ? 0.5f : 0.5f - 0.44f * (w2 - 2.0f / 3.0f) * 3.0f;
                 float saw = 2.0f * p2 - 1.0f - blep(p2, dt2);
+                saw += 0.07f * (saw * saw - 0.3333f);
                 float q = p2 + 1.0f - pw; q -= floorf(q);
                 float sq = (p2 < pw ? 1.0f : -1.0f) + blep(p2, dt2) - blep(q, dt2) - (2.0f * pw - 1.0f);
                 float tri = 1.0f - 4.0f * fabsf(p2 - 0.5f);
@@ -733,6 +759,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
                 else if (w2 < 2.0f / 3.0f) { float x = (w2 - 1.0f / 3.0f) * 3.0f; o2 = saw * (1.0f - x) + sq * x * 0.85f; }
                 else o2 = sq * 0.85f;
             }
+            k->o2lp += (o2 - k->o2lp) * edge; o2 = k->o2lp;
             k->ph2 += dt2;
             if (k->p[P_SYNC] > 0.5f && wrap) k->ph2 = frac * dt2;
             if (k->ph2 >= 1.0f) k->ph2 -= floorf(k->ph2);
@@ -747,22 +774,27 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             b[6] = w * 0.115926f;
             /* the mixer, its feedback (the mixer's output, a little darkened, back in) */
             float mx = o1 * g1 + subv * gs * 0.9f + o2 * g2 + pink * gn * 1.6f + k->fblp * gf;
-            mx = tanh_f(mx * 0.5f) * 2.0f;
+            k->mxhp += (mx - k->mxhp) * couple; mx -= k->mxhp;
+            /* the mixer's output stage: generous headroom, then a soft, slightly asymmetric limit (a little even
+               harmonic warmth, and the analog compression that makes a driven bass sit) */
+            mx = (tanh_f(mx * 0.5f + 0.07f) - 0.0698860f) * 2.0f;
             k->fblp += (mx - k->fblp) * 0.35f;
             /* the ladder: four stages, the feedback from the fourth, the output from the stage the slope picks */
             float fb = 0.5f * (k->y[3] + k->fbz);
             k->fbz = k->y[3];
-            float u = tanh_f(mx * 0.55f * (1.0f + 1.2f * kres) - 4.0f * kres * fb);
+            float xin = mx * 0.36f;     /* (the ladder's input: warm when the mixer is pushed, not squashed) */
+            /* (part of the input back in the feedback: the low end the ladder loses to resonance, partly restored) */
+            float u = tanh_f(xin * (1.0f + 1.2f * kres) - 4.0f * kres * (fb - 0.22f * xin));
             k->y[0] += g * (u - k->ty[0]); k->ty[0] = tanh_f(k->y[0]);
             k->y[1] += g * (k->ty[0] - k->ty[1]); k->ty[1] = tanh_f(k->y[1]);
             k->y[2] += g * (k->ty[1] - k->ty[2]); k->ty[2] = tanh_f(k->y[2]);
             k->y[3] += g * (k->ty[2] - k->ty[3]); k->ty[3] = tanh_f(k->y[3]);
             float fo = k->y[slope] * (1.0f + 0.55f * kres) * (slope == SL_6 ? 0.85f : 1.0f);
             /* MULTIDRIVE: an OTA (soft, asymmetric) then a FET (harder) */
-            float x = fo * 1.6f;
+            float x = fo;
             if (drive > 0.0005f) {
-                float gd = 1.0f + drive * drive * 14.0f;
-                float ota = tanh_f(x * gd + 0.25f * drive) - tanh_f(0.25f * drive);
+                float gd = 1.0f + drive * drive * 12.0f;
+                float ota = tanh_f(x * gd + 0.2f * drive) - tanh_f(0.2f * drive);
                 float fet = ota;
                 if (drive > 0.45f) {
                     float h = (drive - 0.45f) / 0.55f;
@@ -770,8 +802,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
                     float hard = y / powf(1.0f + powf(fabsf(y), 4.0f), 0.25f);
                     fet = ota + (hard - ota) * h;
                 }
-                x = fet / (0.8f + 0.25f * gd);
-                x *= 1.0f + drive * 0.9f;
+                x = fet * powf(0.6f / tanh_f(0.6f * gd), 1.4f);     /* (about the level kept: a little drive warms, a lot growls) */
             }
             acc[s] = x;
         }
@@ -796,9 +827,18 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         float vel_a = 1.0f - P[EA(E_VEL)] * (1.0f - k->vel);
         float amp = aenv * vel_a * clampf(1.0f + ms.vca, 0.0f, 2.0f);
         float vol = P[P_VOLUME];
-        float out = dc * amp * vol * vol * 0.9f;
-        L[i] = out;
-        R[i] = out;
+        float vca = dc * amp * 1.15f;
+        vca = tanh_f(vca) / 1.15f;            /* (the VCA's own gentle ceiling) */
+        float out = vca * vol * vol * 1.6f;
+        fx_params_t fp;
+        memset(&fp, 0, sizeof fp);
+        fp.rv_on = k->p[P_RV_ON] > 0.5f; fp.rv_type = (int)k->p[P_RV_TYPE];
+        fp.rv_decay = P[P_RV_DECAY]; fp.rv_mod = P[P_RV_MOD]; fp.rv_hicut = P[P_RV_TONE]; fp.rv_mix = P[P_RV_MIX];
+        /* (the rest, set for a bass: a short predelay, a mid size, a slow sweep, the lows kept out of the tail) */
+        fp.rv_pre = 0.06f; fp.rv_size = 0.7f; fp.rv_rate = 0.35f; fp.rv_locut = 0.42f;
+        if (fp.rv_on) fx_tick(k->fx, &fp, out, &L[i], &R[i], k->fx_trig);
+        else { L[i] = out; R[i] = out; }
+        k->fx_trig = 0;
     }
     /* the host's position moves on by the block (the arp reads it per sample above) */
     if (k->host_playing) k->host_ppq += (double)n * (double)k->host_bpm / 60.0 * (double)dt;

@@ -4,7 +4,7 @@ The KONSEQUENT 37 synth as a plugin for Akai MPC standalone hardware: the same e
 MPC Plugin SDK. A two-note paraphonic analog-style synth: two oscillators morphing from triangle through saw and
 square to narrow pulse, a sub oscillator, pink noise, mixer feedback, a ladder filter with 6/12/18/24 dB slopes and
 MULTIDRIVE, two looping DAHDSR envelopes, two mod busses, DUO mode, glide, an arpeggiator and a 64-step sequencer, and
-the 42 factory sounds.
+the 53 factory sounds.
 
 Unofficial: not made, endorsed or supported by any synthesizer maker.
 
@@ -22,7 +22,7 @@ denselben Ordner; jedes Gerät lädt seine eigene Datei darin.
 
 ## Die Seiten
 
-Sechs Funktionstasten, sechs Seiten. Die Regler sind groß (für den Finger auf dem Touchscreen der Live III und XL):
+Sechs Funktionstasten, sieben Seiten (F6 zweimal: SCREEN, dann REVERB). Die Regler sind groß (für den Finger auf dem Touchscreen der Live III und XL):
 ziehen oder mit dem Q-Link drehen, zweimal tippen öffnet den großen Regler der MPC (bei einer Auswahl die Liste).
 
 | Taste | Seite | Q-Links (oben 13–16 … unten 1–4) |
@@ -32,7 +32,8 @@ ziehen oder mit dem Q-Link drehen, zweimal tippen öffnet den großen Regler der
 | **AMP** | Amp-Hüllkurve mit allen acht Reglern, Glide, Output (Volume, Fine Tune, KB Octave) | A D S R · Delay, Hold, Vel Amt, KB Track · Glide, Volume |
 | **MOD** | Mod 1 und Mod 2 nebeneinander: LFO Rate, Source, Pitch Amt (auf 1, beide, 2), Filter Amt, Mod Amt und Ziel | Mod 1: Rate, Pitch, Filter, Amt · Mod 2: Rate, Pitch, Filter, Amt |
 | **ARP** | Arpeggiator (Rate, Gate, Swing, Clock Div, Pattern, Range, Sync, Back/Forth, Invert, On, Latch) und der Sequencer mit 64 Feldern, Rest, Tie, Clear | Rate, Gate, Swing |
-| **SCREEN** | Ein großes Display mit acht Menüseiten für alles, was am Gerät im Menü steckt: Mod 1 und Mod 2 (Mod-Rad, Velocity, Aftertouch, PGM-Quelle und -Ziel, LFO KB Track), Mod-Ziele, Filter- und Amp-Hüllkurve (Exp Attack, Clock Div, Trig, Reset, Sync, Loop, Latch), Arp, Keys (Priority, Bend), Voice (Duo, Glide-Art), System (Quality) | Volume |
+| **SCREEN** (F6) | Ein großes Display mit acht Menüseiten für alles, was am Gerät im Menü steckt: Mod 1 und Mod 2 (Mod-Rad, Velocity, Aftertouch, PGM-Quelle und -Ziel, LFO KB Track), Mod-Ziele, Filter- und Amp-Hüllkurve (Exp Attack, Clock Div, Trig, Reset, Sync, Loop, Latch), Arp, Keys (Priority, Bend), Voice (Duo, Glide-Art), System (Quality) | Volume |
+| **REVERB** (F6 nochmal) | Vier große Regler: Decay, Modulate, Tone, Mix; dazu On und Space (Plate, Cathedral) | Decay, Modulate, Tone, Mix |
 
 Nicht auf einem Q-Link liegen absichtlich die Schalter mit Stufen (Octave, Source, Slope, Pattern, Clock Div …):
 ein Q-Link, beim Spielen aus Versehen gedreht, soll nicht die Oktave springen lassen. Sie sind auf dem Bildschirm
@@ -47,7 +48,7 @@ Felder zeigen die Länge und den Schritt, der gerade spielt. Die Sequenz wird mi
 
 **QUALITY** (SCREEN → System): ECO 1X ist auf den 32-Bit-MPCs voreingestellt, HIGH 2X auf der XL und Live III.
 
-Die Programme: die 42 Werkssounds der VST3 (Programm-Wechsel auf der MPC). Das Tempo kommt von der MPC.
+Die Programme: die 53 Werkssounds der VST3 (Programm-Wechsel auf der MPC). Das Tempo kommt von der MPC.
 
 ## Licence
 

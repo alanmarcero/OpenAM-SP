@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 NAME = "KONSEQUENT 37"
 ENGINE = {"dsp/konsequent.c": "konsequent.cpp", "dsp/params.c": "params.cpp", "dsp/presets.c": "presets.cpp",
+          "dsp/fx.c": "fx.cpp", "dsp/fx.h": "fx.h",
           "dsp/konsequent.h": "konsequent.h", "dsp/presets.h": "presets.h"}
 
 

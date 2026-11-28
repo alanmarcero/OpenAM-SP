@@ -74,7 +74,10 @@ void Knob::paint(juce::Graphics &g)
     float sx = std::sin(a), sy = -std::cos(a);
     g.setColour(juce::Colours::black.withAlpha(0.7f));
     g.drawLine(cx + sx * (rc + 1.5f) + 0.6f, cy + sy * (rc + 1.5f) + 0.8f, cx + sx * (R - 1.0f) + 0.6f, cy + sy * (R - 1.0f) + 0.8f, 2.6f);
-    g.setColour(Colour(0xfff7f7f5));
+    /* the pointer's paint: not every one as fresh (a little worn, a shade warmer) */
+    juce::uint32 v = (juce::uint32)(label.hashCode() ^ (getX() * 31 + getY())) * 2654435761u;
+    float wear = (float)((v >> 8) & 255) / 255.0f;
+    g.setColour(Colour(0xfff7f7f5).interpolatedWith(Colour(0xffe9e2d2), wear * 0.6f).withAlpha(0.86f + 0.14f * (1.0f - wear)));
     g.drawLine(cx + sx * (rc + 1.5f), cy + sy * (rc + 1.5f), cx + sx * (R - 1.0f), cy + sy * (R - 1.0f), size == 2 ? 2.6f : 2.1f);
     g.setColour(Colour(0x55000000));
     g.fillEllipse(cx + sx * (rc - 3.2f) - 1.3f, cy + sy * (rc - 3.2f) - 1.3f, 2.6f, 2.6f);
@@ -136,13 +139,20 @@ void Button::paint(juce::Graphics &g)
         g.setGradientFill(body); g.fillRoundedRectangle(b, rad);
         g.setColour(Colour(0x80ffffff)); g.drawLine(b.getX() + 2, b.getY() + 1.0f, b.getRight() - 2, b.getY() + 1.0f, 0.8f);
     } else {
-        /* unlit: a dark rubber cap, the amber lens just showing */
-        juce::ColourGradient body(Colour(0xff36332e), 0, b.getY(), Colour(0xff1a1918), 0, b.getBottom(), false);
+        /* unlit: a dark rubber cap, the amber lens just showing; each cap a little different (worn shinier, dustier) */
+        juce::uint32 h = (juce::uint32)(label.hashCode() ^ (getX() * 131 + getY())) * 2654435761u;
+        float var = (float)((h >> 9) & 255) / 255.0f - 0.5f;
+        juce::ColourGradient body(Colour(0xff36332e).withMultipliedBrightness(1.0f + 0.12f * var), 0, b.getY(),
+                                  Colour(0xff1a1918).withMultipliedBrightness(1.0f + 0.10f * var), 0, b.getBottom(), false);
         g.setGradientFill(body); g.fillRoundedRectangle(b, rad);
         g.setColour(ac.withAlpha(0.10f)); g.fillRoundedRectangle(b.reduced(5.0f, 5.0f), 1.5f);
-        juce::ColourGradient sheen(Colour(0x22ffffff), 0, b.getY(), Colour(0x00ffffff), 0, b.getCentreY(), false);
+        juce::ColourGradient sheen(Colour(0xffffffff).withAlpha(0.10f + 0.07f * var), 0, b.getY(), Colour(0x00ffffff), 0, b.getCentreY(), false);
         g.setGradientFill(sheen); g.fillRoundedRectangle(b.reduced(1.0f, 0.5f), rad);
         g.setColour(Colour(0x40ffffff)); g.drawLine(b.getX() + 2, b.getY() + 0.8f, b.getRight() - 2, b.getY() + 0.8f, 0.7f);
+        if (var > 0.25f) {                     /* (a thumb's shine in the middle of a much-pressed cap) */
+            juce::ColourGradient th(Colour(0x14ffffff), b.getCentreX(), b.getCentreY(), Colour(0x00ffffff), b.getCentreX() + b.getWidth() * 0.4f, b.getCentreY(), true);
+            g.setGradientFill(th); g.fillRoundedRectangle(b.reduced(2.0f), rad);
+        }
     }
     g.setColour(Colour(0xff020202)); g.drawRoundedRectangle(b, rad, 0.8f);
     g.setFont(Fonts::get().label(10.5f));
@@ -272,48 +282,10 @@ void SeqScreen::paint(juce::Graphics &g)
     ks_art::glass(g, r.reduced(3.0f));
 }
 
-void Scope::paint(juce::Graphics &g)
+void Grime::paint(juce::Graphics &g)
 {
-    auto r = getLocalBounds().toFloat();
-    paintOled(g, r);
-    auto &P = panel.proc;
-    auto in = r.reduced(12, 9);
-    /* the bars: F EG, A EG, LFO 1, LFO 2 */
-    auto bars = in.removeFromRight(64);
-    const float vals[4] = { P.envF.load(), P.envA.load(), 0.5f + 0.5f * P.lfo1.load(), 0.5f + 0.5f * P.lfo2.load() };
-    const char *names[4] = { "F", "A", "1", "2" };
-    for (int i = 0; i < 4; i++) {
-        juce::Rectangle<float> b(bars.getX() + 4 + (float)i * 15.0f, bars.getY(), 9, bars.getHeight() - 12);
-        g.setColour(C_OLED.withAlpha(0.1f)); g.fillRect(b);
-        float h = b.getHeight() * juce::jlimit(0.0f, 1.0f, vals[i]);
-        g.setColour(C_OLED.withAlpha(0.85f)); g.fillRect(b.withTop(b.getBottom() - h));
-        g.setFont(Fonts::get().oled(9.0f));
-        g.setColour(C_OLED.withAlpha(0.55f));
-        g.drawText(names[i], juce::Rectangle<float>(b.getX() - 3, b.getBottom() + 1, 15, 11), juce::Justification::centred);
-    }
-    in.removeFromRight(8);
-    g.setColour(C_OLED.withAlpha(0.06f));
-    for (int i = 1; i < 4; i++) g.drawHorizontalLine((int)(in.getY() + in.getHeight() * (float)i / 4.0f), in.getX(), in.getRight());
-    for (int i = 1; i < 8; i++) g.drawVerticalLine((int)(in.getX() + in.getWidth() * (float)i / 8.0f), in.getY(), in.getBottom());
-    const int S = KsProcessor::SCOPE, len = 700;
-    int w = P.scopeW.load();
-    int start = (w - len - 1 + S) & (S - 1);
-    for (int back = 0; back < 1400; back++) {
-        int i = (w - len - 2 - back + 2 * S) & (S - 1), j = (i + 1) & (S - 1);
-        if (P.scope[i] <= 0.0f && P.scope[j] > 0.0f) { start = j; break; }
-    }
-    float peak = 0.05f;
-    for (int k = 0; k < len; k++) peak = std::max(peak, std::abs(P.scope[(start + k) & (S - 1)]));
-    float gain = 0.9f / std::max(peak, 0.25f);
-    juce::Path p;
-    for (int k = 0; k < len; k++) {
-        float x = in.getX() + in.getWidth() * (float)k / (float)(len - 1);
-        float y = in.getCentreY() - juce::jlimit(-1.0f, 1.0f, P.scope[(start + k) & (S - 1)] * gain) * in.getHeight() * 0.5f;
-        if (k == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
-    }
-    g.setColour(C_OLED.withAlpha(0.15f)); g.strokePath(p, juce::PathStrokeType(3.5f));
-    g.setColour(C_OLED); g.strokePath(p, juce::PathStrokeType(1.3f));
-    ks_art::glass(g, r.reduced(3.0f));
+    if (!img.isValid()) img = ks_art::grime(getWidth(), getHeight(), 2.0f, 0x37u);
+    g.drawImage(img, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
 }
 
 /* ------------------------------------------------------------------------------------ panel --- */
@@ -507,9 +479,15 @@ void Panel::build()
       button(B::CYCLE, P_BEND_UP, "BEND UP", m.x + 60, EY + 132);
       button(B::CYCLE, P_BEND_DN, "BEND DOWN", m.x + 160, EY + 132);
       x += m.w; }
-    { auto m = add("OUTPUT SCOPE", x, 1816 - x, true);
-      addAndMakeVisible(scope);
-      scope.setBounds(m.x + 12, EY + 30, m.w - 24, EH - 44); }
+    /* the REVERB, where the scope was: DECAY, MODULATE, TONE, MIX; ON and the SPACE */
+    { auto m = add("REVERB", x, 1816 - x, true);
+      int l = m.x + 58, r = m.x + 144, c = m.x + m.w - 52;
+      knob(P_RV_DECAY, "DECAY", l, EY + 28);
+      knob(P_RV_MOD, "MODULATE", r, EY + 28);
+      knob(P_RV_TONE, "TONE", l, EY + 126);
+      knob(P_RV_MIX, "MIX", r, EY + 126);
+      button(B::SWITCH, P_RV_ON, "ON", c, EY + 36);
+      button(B::CYCLE, P_RV_TYPE, "SPACE", c, EY + 128)->setBounds(c - 44, EY + 128, 88, 50); }
 
     /* ------------------------------------------------------------ the header --- */
     addAndMakeVisible(display);
@@ -528,6 +506,8 @@ void Panel::build()
         }), true);
     });
     button(B::CYCLE, P_QUALITY, "QUALITY", 1748, 20)->setBounds(1706, 20, 90, 50);
+    addAndMakeVisible(grime);                /* (last: over everything) */
+    grime.setBounds(0, 0, W, H);
 }
 
 /* a knob's fixed parts: its scale, its body and its label */
@@ -559,7 +539,7 @@ void Panel::paintKnob(juce::Graphics &g, Knob &k)
         if (k.minText.isNotEmpty()) g.drawText(k.minText, juce::Rectangle<float>(cx - rr - 26, cy + rr * 0.42f, 24, 11), juce::Justification::right);
         if (k.maxText.isNotEmpty()) g.drawText(k.maxText, juce::Rectangle<float>(cx + rr + 2, cy + rr * 0.42f, 28, 11), juce::Justification::left);
     }
-    auto img = ks_art::knob(d);
+    auto img = ks_art::knob(d, (juce::uint32)(k.label.hashCode() ^ (k.getX() * 31 + k.getY())));
     float size = d + 26.0f;
     g.drawImage(img, juce::Rectangle<float>(cx - size * 0.5f, cy - size * 0.5f + 2.0f, size, size), juce::RectanglePlacement::stretchToFit);
     bool alt = k.alt >= 0 && shift;
@@ -686,23 +666,27 @@ void Panel::timerCallback()
     int sp = proc.seqPos.load(), sl = proc.seqLen.load();
     if (sp != shownSeq || sl != shownLen) { shownSeq = sp; shownLen = sl; seqScreen.repaint(); }
     display.repaint();
-    scope.repaint();
 }
 
 /* ----------------------------------------------------------------------------------- editor --- */
 KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
+    /* the size: the project's (or, in a new instance, the last one used); read before the limits below, which resize
+       the editor on their own and would otherwise overwrite it with their minimum */
+    const float s = juce::jlimit(0.4f, 1.5f, proc.uiScale.load());
     addAndMakeVisible(panel);
     setResizable(true, true);
     getConstrainer()->setFixedAspectRatio((double)ks_ui::Panel::W / ks_ui::Panel::H);
     setResizeLimits(ks_ui::Panel::W * 2 / 5, ks_ui::Panel::H * 2 / 5, ks_ui::Panel::W * 3 / 2, ks_ui::Panel::H * 3 / 2);
-    float s = proc.uiScale.load();
+    ready = true;
     setSize((int)std::lround(ks_ui::Panel::W * s), (int)std::lround(ks_ui::Panel::H * s));
 }
+
+KsEditor::~KsEditor() { KsProcessor::rememberScale(proc.uiScale.load()); }
 
 void KsEditor::resized()
 {
     float s = (float)getWidth() / (float)ks_ui::Panel::W;
     panel.setTransform(juce::AffineTransform::scale(s));
-    proc.uiScale.store(s);
+    if (ready) proc.uiScale.store(s);    /* (not the sizes the editor passes through while it is made) */
 }

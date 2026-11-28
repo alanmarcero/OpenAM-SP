@@ -10,6 +10,7 @@
  *   MOD     MOD 1 and MOD 2 side by side
  *   ARP     the ARPEGGIATOR and the SEQUENCER (its 64 steps lit as they play)
  *   SCREEN  a large display with eight menu pages (what the hardware keeps in its menus) and the patch's keys
+ *   REVERB  (F6 again) four large knobs: DECAY, MODULATE, TONE, MIX; ON and the SPACE
  *
  * Each page is cut up: its background, and every control at every value (a knob's film strip with its value under it;
  * a button's looks; each LED of a row; the display's pages and their values). manifest.json says what each picture
@@ -94,7 +95,7 @@ std::function<void(Graphics &, int)> pageArt;   /* the ARP page's sequencer page
 struct Text { Rectangle<float> r; String t; bool tag; };
 struct Page {
     String name;
-    int key;
+    int key, sub = 0;                    /* the function key; sub 1: the key pressed again */
     std::vector<Section> secs;
     std::vector<Ctl> ctls;
     std::vector<Text> texts;
@@ -173,7 +174,7 @@ void drawKnob(Graphics &g, const Ctl &c, float t, const String &value, int sel)
         g.drawText(c.minT, Rectangle<float>(cx - e - 24, cy + e + 2, 40, 15), juce::Justification::centredRight);
         g.drawText(c.maxT, Rectangle<float>(cx + e - 16, cy + e + 2, 44, 15), juce::Justification::centredLeft);
     }
-    auto img = ks_art::knob(d);
+    auto img = ks_art::knob(d, (juce::uint32)(c.p * 7919 + (int)c.cx * 13 + (int)c.cy));
     float size = d + 26.0f;
     g.drawImage(img, Rectangle<float>(cx - size * 0.5f, cy - size * 0.5f + 2.0f, size, size), juce::RectanglePlacement::stretchToFit);
     float R = d * 0.5f, rc = R * 0.62f, a = -0.75f * PI + 1.5f * PI * t;
@@ -489,6 +490,22 @@ Page arpPage()
     return b.pg;
 }
 
+
+Page reverbPage()
+{
+    Builder b("REVERB", 5);
+    b.pg.sub = 1;                        /* (F6 pressed again: SCREEN first) */
+    b.sec("REVERB", 8, 1264);
+    /* four large knobs, the Q-Links 13-16 on them; ON and the SPACE under them */
+    const float cw = 1264.0f / 4.0f;
+    const int ps[4] = { P_RV_DECAY, P_RV_MOD, P_RV_TONE, P_RV_MIX };
+    const char *nm[4] = { "DECAY", "MODULATE", "TONE", "MIX" };
+    for (int i = 0; i < 4; i++) b.K(M(ps[i]), nm[i], 8.0f + cw * ((float)i + 0.5f), 190, KC - 10, i);
+    b.B(M(P_RV_ON), "ON", 8.0f + cw * 1.0f, 496);
+    b.L(M(P_RV_TYPE), { "PLATE", "CATHEDRAL" }, 8.0f + cw * 2.6f, 494, 300, "SPACE");
+    return b.pg;
+}
+
 /* the SCREEN page: eight menu pages in a large display, chosen with the menu keys (a UI-only value: no parameter) */
 struct Screen { const char *title; std::vector<std::pair<const char *, int>> rows; };
 std::vector<Screen> screens()
@@ -643,7 +660,9 @@ Image background(const Page &pg)
     return img;
 }
 
-/* the background cut at r with the control drawn on it */
+/* the page's dust, smudges and scratches (over the controls too) */
+Image pageGrime;
+/* the background cut at r with the control drawn on it, the grime over both */
 Image cut(const Image &bg, juce::Rectangle<int> r, std::function<void(Graphics &)> paint)
 {
     Image out(Image::RGB, r.getWidth(), r.getHeight(), true);
@@ -651,6 +670,7 @@ Image cut(const Image &bg, juce::Rectangle<int> r, std::function<void(Graphics &
     g.drawImageAt(bg, -r.getX(), -r.getY());
     g.addTransform(juce::AffineTransform::translation((float)-r.getX(), (float)-r.getY()));
     paint(g);
+    if (pageGrime.isValid()) g.drawImageAt(pageGrime, 0, 0);
     return out;
 }
 
@@ -681,18 +701,22 @@ int main(int argc, char **argv)
     dir.createDirectory();
     juce::SharedResourcePointer<ks_ui::UiResources> res;
     auto scr = screens();
-    std::vector<Page> pages = { oscPage(), filterPage(), ampPage(), modPage(), arpPage(), screenPage(scr) };
+    std::vector<Page> pages = { oscPage(), filterPage(), ampPage(), modPage(), arpPage(), screenPage(scr), reverbPage() };
     juce::Array<var> pageList;
     int pn = 0;
     for (auto &pg : pages) {
         String tag = pg.name.toLowerCase();
-        Image bg = background(pg);
+        Image bg = background(pg);                /* (clean: the controls are cut from it, the grime laid over each) */
+        pageGrime = ks_art::grime(TW, TH, 1.0f, 0x37u + (juce::uint32)pg.key * 977u + (juce::uint32)pg.sub * 31u);
+        Image bgg = bg.createCopy();
+        { Graphics gg(bgg); gg.drawImageAt(pageGrime, 0, 0); }
         for (auto &c : pg.ctls)               /* (the sequencer's pages: the background with that page's steps) */
             if (c.kind == Ctl::IMAGE && c.p <= -2) {
                 Graphics g(c.pic);
                 g.drawImageAt(bg, -(int)c.r.getX(), -(int)c.r.getY());
                 g.addTransform(juce::AffineTransform::translation(-c.r.getX(), -c.r.getY()));
                 if (pageArt) pageArt(g, -2 - c.p);
+                g.drawImageAt(pageGrime, 0, 0);
                 c.p = -1;
             }
         if (preview) {                   /* the page as the MPC shows it: the INIT sound, the first display page */
@@ -709,10 +733,11 @@ int main(int argc, char **argv)
                 else if (c.kind == Ctl::BUTTON) paintCtl(g, c, v, -1, c.litAlways || (!c.litNever && c.mode == Ctl::TOGGLE && v > 0.5f));
                 else paintCtl(g, c, v);
             }
+            g.drawImageAt(pageGrime, 0, 0);
             writePng(bg, dir.getChildFile(String(++pn) + "-" + pg.name + ".png"));
             continue;
         }
-        writePng(bg, dir.getChildFile(tag + "_panel.png"));
+        writePng(bgg, dir.getChildFile(tag + "_panel.png"));
         juce::Array<var> list;
         int k = 0;
         for (auto &c : pg.ctls) {
@@ -797,6 +822,7 @@ int main(int argc, char **argv)
         auto *po = new juce::DynamicObject();
         po->setProperty("name", pg.name);
         po->setProperty("key", pg.key);
+        po->setProperty("sub", pg.sub);
         po->setProperty("background", tag + "_panel.png");
         po->setProperty("controls", list);
         pageList.add(var(po));

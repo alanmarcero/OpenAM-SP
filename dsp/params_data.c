@@ -26,6 +26,7 @@ static const char *const C_KBO[] = { "-2", "-1", "0", "+1", "+2" };
 static const char *const C_PRI[] = { "LAST", "LOW", "HIGH" };
 static const char *const C_BEND[] = { "0", "1", "2", "3", "4", "5", "7", "12", "24" };
 static const char *const C_BD[] = { "NONE", "OSC 1", "OSC 2", "BOTH" };
+static const char *const C_RVT[] = { "PLATE", "CATHEDRAL" };
 static const char *const C_Q[] = { "ECO 1X", "HIGH 2X", "ULTRA 4X", "MAX 8X", "RENDER 8X" };
 
 #define K(n, d) { n, PK_KNOB, 0, d, 0 }
@@ -124,6 +125,12 @@ const ks_param_t KS_PARAMS[KS_NPARAM] = {
     [P_BEND_DN] = C("BEND DOWN", C_BEND, 2),
     [P_BEND_DEST] = C("BEND DEST", C_BD, BD_BOTH),
     [P_QUALITY] = C("QUALITY", C_Q, Q_HIGH),
+    [P_RV_ON] = S("REVERB ON", 0),
+    [P_RV_TYPE] = C("REVERB SPACE", C_RVT, RV_PLATE),
+    [P_RV_DECAY] = K("REVERB DECAY", 0.5f),
+    [P_RV_MOD] = K("REVERB MODULATE", 0.35f),
+    [P_RV_TONE] = K("REVERB TONE", 0.55f),
+    [P_RV_MIX] = K("REVERB MIX", 0.3f),
 };
 
 #define MS(i)                                                                                                     \
@@ -155,4 +162,6 @@ const char *const KS_SHORT[KS_NPARAM] = {
     [P_AR_GATE] = "Arp Gate", [P_AR_DIV] = "Arp Div", [P_AR_SWING] = "Swing",
     [P_VOLUME] = "Volume", [P_FINE] = "Fine Tune", [P_KB_OCT] = "KB Octave", [P_PRIORITY] = "Priority",
     [P_BEND_UP] = "Bend Up", [P_BEND_DN] = "Bend Down", [P_BEND_DEST] = "Bend Dest", [P_QUALITY] = "Quality",
+    [P_RV_ON] = "Reverb On", [P_RV_TYPE] = "Rev Space", [P_RV_DECAY] = "Rev Decay", [P_RV_MOD] = "Rev Mod",
+    [P_RV_TONE] = "Rev Tone", [P_RV_MIX] = "Rev Mix",
 };

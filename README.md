@@ -1,8 +1,10 @@
 # KONSEQUENT 37
 
-A two-note paraphonic analogue-modelling synthesizer by **swtdr34mz**: two oscillators with a continuous wave, a sub
-oscillator, pink noise, mixer feedback, a transistor-ladder filter with four slopes and MULTIDRIVE, two looping
-DAHDSR envelopes, two mod busses, DUO mode, glide, an arpeggiator and a 64-step sequencer.
+A mono bass synthesizer (two-note paraphonic when you want it) by **swtdr34mz**, analogue-modelled for warm, heavy
+basses: two oscillators with a continuous wave and an analog's slight wander, a sub oscillator, pink noise, a mixer that
+saturates warmly past unity and can feed back into itself, a transistor-ladder filter with four slopes and MULTIDRIVE,
+two looping DAHDSR envelopes, two mod busses, DUO mode, glide, an arpeggiator, a 64-step sequencer and a lush REVERB
+(PLATE or CATHEDRAL, up to an endless HOLD).
 VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux, and the MPC.
 
 ![KONSEQUENT 37](docs/panel.png)
@@ -20,8 +22,10 @@ Plugin SDK from the same engine: `mpc/` (its README: `mpc/plugin/README.md`). Si
 | OSC | FILTER | AMP |
 | --- | --- | --- |
 | ![OSC](docs/mpc/1-osc.png) | ![FILTER](docs/mpc/2-filter.png) | ![AMP](docs/mpc/3-amp.png) |
-| **MOD** | **ARP** | **SCREEN** |
+| **MOD** | **ARP** | **SCREEN** (F6) |
 | ![MOD](docs/mpc/4-mod.png) | ![ARP](docs/mpc/5-arp.png) | ![SCREEN](docs/mpc/6-screen.png) |
+| **REVERB** (F6 again) | | |
+| ![REVERB](docs/mpc/7-reverb.png) | | |
 
 Download: the release's `KONSEQUENT37-<version>-mpc-sdk.zip`, its folder into `VST2 Plugins` on a drive of the MPC
 (MPC OS 3.10.1 or later, Preferences → Enhancements (Beta) → Enable Enhancements and External Plugin Support), or
@@ -54,6 +58,10 @@ through the OpenMPC Installer.
   ORDR / RND. **REC:** gespielte Tasten werden Schritte (bis 64), REST und TIE (unten im EDIT-Feld) fügen Pause und
   Bindung ein, CLEAR löscht. **SEQ** + ON spielt die Sequenz ab, eine Taste transponiert sie. Die Sequenz wird mit
   dem Projekt gespeichert.
+- **REVERB** (unten rechts): ON schaltet ihn ein, SPACE wählt PLATE oder CATHEDRAL. DECAY ganz rechts = HOLD (die
+  Fahne bleibt stehen), MODULATE lässt sie schweben, TONE macht sie dunkler oder heller, MIX ist der Anteil.
+- **Fenstergröße:** an der Ecke ziehen; sie wird mit dem Projekt gespeichert, ein neues Fenster öffnet in der zuletzt
+  benutzten Größe.
 - **QUALITY** (oben rechts): ECO 1X, HIGH 2X (Standard), ULTRA 4X, MAX 8X, RENDER 8X – das Oversampling.
 - **SAVE** speichert den Sound unter einem Namen (`Dokumente/KONSEQUENT 37/Presets`, eine `.k37` je Sound).
 

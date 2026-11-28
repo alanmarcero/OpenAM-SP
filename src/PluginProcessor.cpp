@@ -45,7 +45,28 @@ KsProcessor::KsProcessor()
         sent[i] = -1.0f;
     }
     engine = ks_new(44100.0f);
+    uiScale.store(lastScale());
     loadUserPresets();
+}
+
+/* the size last used, in Documents/KONSEQUENT 37/settings.xml (beside the presets): a new instance opens at it */
+static juce::File settingsFile()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("KONSEQUENT 37").getChildFile("settings.xml");
+}
+float KsProcessor::lastScale()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile()))
+        return (float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale", 0.7));
+    return 0.7f;
+}
+void KsProcessor::rememberScale(float s)
+{
+    juce::XmlElement xml("K37SETTINGS");
+    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
+    xml.setAttribute("uiScale", (double)juce::jlimit(0.4f, 1.5f, s));
+    settingsFile().getParentDirectory().createDirectory();
+    xml.writeTo(settingsFile());
 }
 
 KsProcessor::~KsProcessor() { ks_free(engine); }
@@ -227,7 +248,7 @@ void KsProcessor::setStateInformation(const void *data, int size)
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
-    uiScale.store((float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale", 0.7)));
+    uiScale.store((float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale", (double)lastScale())));
     juce::MemoryOutputStream blob;
     if (juce::Base64::convertFromBase64(blob, xml->getStringAttribute("seq"))) {
         const juce::ScopedLock sl(stateLock);

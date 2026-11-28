@@ -28,7 +28,7 @@ jobs:
       - name: build and run
         run: |
           cd tests && mkdir -p out
-          cc -O2 -Wall -o demo demo.c ../dsp/konsequent.c ../dsp/params.c ../dsp/params_data.c ../dsp/presets.c -lm
+          cc -O2 -Wall -o demo demo.c ../dsp/konsequent.c ../dsp/params.c ../dsp/params_data.c ../dsp/presets.c ../dsp/fx.c -lm
           ./demo
       - uses: actions/upload-artifact@v4
         with:
@@ -50,6 +50,8 @@ jobs:
           r=build-render/k37_render_artefacts/Release/k37_render
           $r shots/panel.png 1 1.0
           $r shots/panel-shift.png 1 1.0 shift
+          # the window's size kept (closed and opened again, with the project, a new instance)
+          xvfb-run -a build-render/k37_ui_test_artefacts/Release/k37_ui_test || build-render/k37_ui_test_artefacts/Release/k37_ui_test
       - uses: actions/upload-artifact@v4
         with:
           name: KONSEQUENT37-panel

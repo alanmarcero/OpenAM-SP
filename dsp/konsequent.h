@@ -18,7 +18,8 @@
  *   arp       UP, DOWN, ORDER, RANDOM, BACK/FORTH, INVERT, RANGE -2..+2, LATCH, SYNC, and a 64-step sequencer (REC, SEQ)
  *
  * One ks_t is one instance (one plugin): no globals. Parameters are floats in their own units (a knob 0..1, a choice
- * or a switch its index). All calls from one thread (the audio thread). The output is mono, written to both sides. */
+ * or a switch its index). All calls from one thread (the audio thread). The synth is mono; the REVERB after it
+ * (dsp/fx.h) makes it stereo. */
 #pragma once
 #include <stdint.h>
 
@@ -57,6 +58,7 @@ enum {
     P_AR_GATE, P_AR_DIV, P_AR_SWING,
     P_VOLUME, P_FINE, P_KB_OCT, P_PRIORITY, P_BEND_UP, P_BEND_DN, P_BEND_DEST,         /* OUTPUT, PROGRAMMING */
     P_QUALITY,
+    P_RV_ON, P_RV_TYPE, P_RV_DECAY, P_RV_MOD, P_RV_TONE, P_RV_MIX,                                        /* REVERB */
     KS_NPARAM
 };
 
@@ -90,7 +92,9 @@ enum { GT_LCR, GT_LCT, GT_EXP };
 enum { AP_UP, AP_DOWN, AP_ORDER, AP_RANDOM, AP_REC, AP_SEQ };
 enum { PRI_LAST, PRI_LOW, PRI_HIGH };
 enum { BD_NONE, BD_OSC1, BD_OSC2, BD_BOTH };
-enum { Q_ECO, Q_HIGH, Q_ULTRA, Q_MAX, Q_RENDER, NQ };    /* the oscillators and the filter at 1x, 2x, 4x, 8x; RENDER 4x live, 8x offline */
+enum { Q_ECO, Q_HIGH, Q_ULTRA, Q_MAX, Q_RENDER, NQ };
+enum { RV_PLATE, RV_CATHEDRAL };
+enum { RP_OFF, RP_DOWN_OCT, RP_DOWN_5TH, RP_UP_5TH, RP_UP_OCT, RP_UP_2OCT };    /* the oscillators and the filter at 1x, 2x, 4x, 8x; RENDER 4x live, 8x offline */
 /* clock divisions (the hardware's list, shortened): 4 .. 1/32 */
 enum { DV_4, DV_2, DV_1, DV_2D, DV_2T, DV_4D, DV_4_, DV_4T, DV_8D, DV_8, DV_8T, DV_16D, DV_16, DV_16T, DV_32, DV_32T, NDV };
 

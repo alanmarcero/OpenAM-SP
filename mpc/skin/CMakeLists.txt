@@ -27,7 +27,7 @@ juce_add_binary_data(K37SkinData SOURCES
     ${R}/fonts/FiraSans-SemiBold.ttf ${R}/fonts/FiraSans-Bold.ttf ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png)
 target_sources(k37_skin_render PRIVATE render_skin.cpp
     ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
-    ${R}/dsp/konsequent.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c)
+    ${R}/dsp/konsequent.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c ${R}/dsp/fx.c)
 target_include_directories(k37_skin_render PRIVATE ${R}/dsp ${R}/src)
 target_compile_definitions(k37_skin_render PRIVATE
     JucePlugin_Name="KONSEQUENT 37" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0

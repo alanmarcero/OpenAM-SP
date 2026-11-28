@@ -4,6 +4,14 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.3.0
+- The bass sound: cleaner gain staging (the filter and MULTIDRIVE no longer squash every sound into a square: low DRIVE warms, high DRIVE growls), the oscillators wander a little as analog ones do and their edges are softer, the saw has an analog ramp's slight curve, the mixer has more headroom and a warm, slightly asymmetric saturation past unity, the ladder keeps more of its low end at high resonance, the filter's key tracking follows the glide, and the VCA rounds the peaks.
+- All bass sounds revoiced: the note sounds where it is played (the sub oscillator under it, no longer over it), brighter, with soft note ends instead of clicks. 7 new ones: MOOG FAT, SUB PRESSURE, PUNCH FUNK, DIRTY GROWL, DEEP HOUSE, ROOT 12, DUB BASS.
+- New: a lush REVERB where the scope was: two spaces (PLATE and CATHEDRAL), DECAY up to an endless HOLD, MODULATE, TONE, MIX. 4 sounds with it: SPACE LEAD, SHIMMER, PLATE KEYS, FROZEN.
+- The panel looks like an instrument that gets played: dust, grease smudges and fingerprints, fine scratches, every knob a little different (its cap, its wear), rubber caps worn differently.
+- The window keeps its size: with the project, and a new instance opens at the size last used.
+- MPC: a REVERB page (F6 pressed again, after SCREEN), the same worn look on every page.
+
 ## 0.2.0
 - KONSEQUENT 37 on the MPC (MPC XL, Live III and the 32-bit MPCs): the same engine as the VST3, six touch pages with large knobs (OSC, FILTER, AMP, MOD, ARP, SCREEN), the Q-Links on the page's knobs row by row, a SCREEN page with eight menu pages for the hidden parameters, the sequencer's 64 steps lit as they play.
 - 12 new factory sounds (42 in all): DEEP PULSE, DUO BASS, RUBBER, DRIVEN LEAD, PORTAMENTO, VOWEL, GLASS DUO, TREMOLO KEYS, SEQ RUN, GATED PAD, ZAP, NOISE HAT.

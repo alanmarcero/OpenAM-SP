@@ -1,5 +1,5 @@
 /* KONSEQUENT 37: the engine's tests, a CPU check and the demo sounds (WAV files).
- *   cc -O2 demo.c ../dsp/konsequent.c ../dsp/params.c ../dsp/params_data.c ../dsp/presets.c -lm && ./demo */
+ *   cc -O2 demo.c ../dsp/konsequent.c ../dsp/params.c ../dsp/params_data.c ../dsp/presets.c ../dsp/fx.c -lm && ./demo */
 #include "../dsp/konsequent.h"
 #include "../dsp/presets.h"
 #include <math.h>
@@ -112,6 +112,17 @@ int main(void)
         load(k, find("ARP PULSE")); play(k, arp, 3, 5.0f, "out/arp.wav", &bad, 0);
         load(k, find("BOUNCE")); play(k, arp, 3, 5.0f, "out/bounce.wav", &bad, 0);
         load(k, find("WOBBLE 1/4")); play(k, pad, 1, 4.0f, "out/wobble.wav", &bad, 0);
+        /* (E2 to E3: where a bass line sits) */
+        static const ev_t riff[] = { { 0.0f, 0.18f, 40, 1 }, { 0.25f, 0.18f, 40, 0.6f }, { 0.5f, 0.18f, 52, 0.9f }, { 0.75f, 0.18f, 40, 0.6f },
+                                     { 1.0f, 0.18f, 43, 1 }, { 1.25f, 0.18f, 40, 0.6f }, { 1.5f, 0.4f, 47, 1 }, { 2.0f, 0.18f, 38, 1 },
+                                     { 2.25f, 0.18f, 38, 0.7f }, { 2.5f, 0.18f, 50, 1 }, { 2.75f, 0.18f, 38, 0.6f }, { 3.0f, 0.8f, 45, 1 } };
+        load(k, find("MOOG FAT")); play(k, riff, 12, 4.5f, "out/moogfat.wav", &bad, 0);
+        load(k, find("SUB PRESSURE")); play(k, riff, 12, 4.5f, "out/subpressure.wav", &bad, 0);
+        load(k, find("PUNCH FUNK")); play(k, riff, 12, 4.5f, "out/punchfunk.wav", &bad, 0);
+        load(k, find("DIRTY GROWL")); play(k, riff, 12, 4.5f, "out/dirtygrowl.wav", &bad, 0);
+        load(k, find("DUB BASS")); play(k, riff, 12, 5.5f, "out/dubbass.wav", &bad, 0);
+        load(k, find("SPACE LEAD")); play(k, lead, 6, 7.0f, "out/spacelead.wav", &bad, 0);
+        load(k, find("SHIMMER")); play(k, duo, 4, 9.0f, "out/shimmer.wav", &bad, 0);
         CHECK(bad == 0, "the demo sounds are finite");
     }
     /* the sequencer: REC writes steps, SEQ plays them transposed */
@@ -141,6 +152,35 @@ int main(void)
         load(k, 0); ks_param(k, P_MX_O1, 0); ks_param(k, P_RES, 0.95f); ks_param(k, P_CUTOFF, 0.5f);
         play(k, note, 1, 1.0f, "out/selfosc.wav", &bad, &ro);
         CHECK(ro > 0.02f, "the filter self-oscillates (RESONANCE 9.5, no oscillators)");
+    }
+    /* the reverb: both spaces decay to silence; HOLD keeps the tail; nothing runs away at any setting */
+    {
+        static const ev_t hit[] = { { 0.0f, 0.3f, 48, 1 } };
+        float r1, r2;
+        for (int sp = 0; sp < 2; sp++) {
+            load(k, 0); ks_param(k, P_RV_ON, 1); ks_param(k, P_RV_TYPE, (float)sp); ks_param(k, P_RV_DECAY, 0.3f); ks_param(k, P_RV_MIX, 0.6f);
+            int b = 0;
+            play(k, hit, 1, 1.0f, 0, &b, &r1);
+            play(k, hit, 0, 8.0f, 0, &b, &r2);
+            char m[96]; snprintf(m, sizeof m, "REVERB %s: a tail (rms %.4f), then silence (%.6f)", sp ? "CATHEDRAL" : "PLATE", r1, r2);
+            CHECK(b == 0 && r1 > 0.01f && r2 < 0.002f, m);
+        }
+        load(k, 0); ks_param(k, P_RV_ON, 1); ks_param(k, P_RV_DECAY, 1.0f); ks_param(k, P_RV_MIX, 0.6f);
+        int b = 0;
+        play(k, hit, 1, 1.0f, 0, &b, &r1);
+        play(k, hit, 0, 6.0f, 0, &b, &r2);
+        CHECK(b == 0 && r2 > 0.2f * r1, "REVERB HOLD: the tail stays");
+        float worst = 0;
+        for (int t = 0; t < 40; t++) {        /* every corner of both effects */
+            load(k, 0);
+            uint32_t s = 0x9E3779B9u * (uint32_t)(t + 1);
+            for (int p = P_RV_ON; p < KS_NPARAM; p++) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; ks_param(k, p, (float)(s % 1000) / 999.0f * ks_param_max(p)); }
+            ks_param(k, P_RV_ON, 1);
+            float pk = play(k, phrase, 5, 4.0f, 0, &b, 0);
+            worst = fmaxf(worst, pk);
+        }
+        char m[64]; snprintf(m, sizeof m, "40 random reverb settings: finite, peak %.2f", worst);
+        CHECK(b == 0 && worst < 6.0f, m);
     }
     /* CPU: one minute of a busy sound at each quality */
     {

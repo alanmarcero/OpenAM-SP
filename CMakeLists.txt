@@ -74,7 +74,7 @@ target_sources(Konsequent37 PRIVATE
     dsp/konsequent.c
     dsp/params.c
     dsp/params_data.c
-    dsp/presets.c)
+    dsp/presets.c dsp/fx.c)
 
 target_include_directories(Konsequent37 PRIVATE dsp src)
 
