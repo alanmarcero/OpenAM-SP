@@ -27,8 +27,8 @@ Fonts &Fonts::get()
 }
 void Fonts::release() { delete fonts; fonts = nullptr; }
 UiResources::~UiResources() { Fonts::release(); ks_art::releaseCaches(); }
-juce::Font Fonts::label(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h)).withExtraKerningFactor(0.06f); }
-juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h)).withExtraKerningFactor(0.26f); }
+juce::Font Fonts::label(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h < 20.0f ? h * printScale : h)).withExtraKerningFactor(0.06f); }
+juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h < 20.0f ? h * headingScale : h)).withExtraKerningFactor(0.26f); }
 juce::Font Fonts::oled(float h) const { return juce::Font(juce::FontOptions(mono).withHeight(h)).withExtraKerningFactor(0.08f); }
 
 /* ---------------------------------------------------------------------------------- control --- */
@@ -545,7 +545,7 @@ void Panel::paintKnob(juce::Graphics &g, Knob &k)
     bool alt = k.alt >= 0 && shift;
     g.setColour(alt ? amber.brighter(0.3f) : Colour(0xffdcdddf));
     g.setFont(Fonts::get().label(11.5f));
-    g.drawFittedText(k.shownLabel(), (int)b.getX() - 8, (int)(b.getY() + ring + 5), (int)b.getWidth() + 16, 14, juce::Justification::centredTop, 1, 0.75f);
+    g.drawFittedText(k.shownLabel(), (int)b.getX() - 4, (int)(b.getY() + ring + 4), (int)b.getWidth() + 8, 17, juce::Justification::centredTop, 1, 0.6f);
 }
 
 void Panel::paint(juce::Graphics &g)
@@ -686,7 +686,16 @@ KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
     /* the size: the project's (or, in a new instance, the last one used); read before the limits below, which resize
        the editor on their own and would otherwise overwrite it with their minimum */
-    const float s = juce::jlimit(0.4f, 1.5f, proc.uiScale.load());
+    Fonts::printScale = 1.1f;            /* (the desktop panel's print: a little larger; the window opens larger too) */
+    /* (never set: as large as the screen comfortably allows, at most the panel's own size) */
+    float s = proc.uiScale.load();
+    if (s <= 0.0f) {
+        auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
+        if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            area = d->userArea;
+        s = juce::jmin((float)(area.getWidth() - 40) / (float)ks_ui::Panel::W, (float)(area.getHeight() - 90) / (float)ks_ui::Panel::H, 1.0f);
+    }
+    s = juce::jlimit(0.4f, 1.5f, s);
     addAndMakeVisible(panel);
     zoom.setSections(panel.zoomSections());   /* (the section zoom: a click on a module's name) */
     setResizable(true, true);
