@@ -11,8 +11,8 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux, and the MPC.
 
 ## Download
 
-[Releases](https://github.com/swtdr34mz-afk/Konsequent-37/releases) → the newest → **KONSEQUENT37-Windows.zip**,
-**KONSEQUENT37-macOS.zip** or **KONSEQUENT37-Linux.tar.gz**.
+[Releases](https://github.com/swtdr34mz-afk/Konsequent-37/releases) → the newest → **KONSEQUENT37-<version>-Windows.zip**,
+**KONSEQUENT37-<version>-macOS.zip** or **KONSEQUENT37-<version>-Linux.tar.gz**.
 
 ## On the MPC
 
