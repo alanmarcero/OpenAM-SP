@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.4.1
+- Easier to read: the window opens as large as your screen comfortably allows (it was 70 % of the panel, so the print was tiny), and the knobs' and buttons' names are a little larger. A size you set yourself is kept as before.
+
 ## 0.4.0
 - New: section zoom. Click a section's name (MOD 2 or OSCILLATORS; a small magnifier shows under the mouse) and that section fills the window, sharp and fully playable - handy on small screens and laptops. The X, ESC, a click beside it or on its name again brings back the whole panel. (The MPC version stays as it is.)
 

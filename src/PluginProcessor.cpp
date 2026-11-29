@@ -57,8 +57,9 @@ static juce::File settingsFile()
 float KsProcessor::lastScale()
 {
     if (auto xml = juce::XmlDocument::parse(settingsFile()))
-        return (float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale", 0.7));
-    return 0.7f;
+        if (xml->hasAttribute("uiScale"))
+            return (float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale"));
+    return -1.0f;                        /* (never set: the editor makes it as large as the screen allows) */
 }
 void KsProcessor::rememberScale(float s)
 {
@@ -248,7 +249,10 @@ void KsProcessor::setStateInformation(const void *data, int size)
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
-    uiScale.store((float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale", (double)lastScale())));
+    {
+        double v = xml->getDoubleAttribute("uiScale", (double)lastScale());
+        uiScale.store(v > 0.0 ? (float)juce::jlimit(0.4, 1.5, v) : -1.0f);   /* (-1: never set) */
+    }
     juce::MemoryOutputStream blob;
     if (juce::Base64::convertFromBase64(blob, xml->getStringAttribute("seq"))) {
         const juce::ScopedLock sl(stateLock);
