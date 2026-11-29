@@ -4,3 +4,4 @@ tests/demo
 build/
 mpc/build/
 build-render/
+*.pkg
