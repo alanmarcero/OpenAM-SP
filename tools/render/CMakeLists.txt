@@ -19,9 +19,9 @@ juce_add_console_app(k37_render PRODUCT_NAME "k37_render")
 juce_add_binary_data(K37RenderData SOURCES
     ${R}/fonts/FiraSans-SemiBold.ttf ${R}/fonts/FiraSans-Bold.ttf ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png)
 target_sources(k37_render PRIVATE render.cpp
-    ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
+    ${R}/swtd-remote/SwtdRemote.cpp ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
     ${R}/dsp/konsequent.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c ${R}/dsp/fx.c)
-target_include_directories(k37_render PRIVATE ${R}/dsp ${R}/src)
+target_include_directories(k37_render PRIVATE ${R}/dsp ${R}/src ${R}/swtd-remote)
 target_compile_definitions(k37_render PRIVATE
     JucePlugin_Name="KONSEQUENT 37" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0
     JucePlugin_IsMidiEffect=0 JucePlugin_EditorRequiresKeyboardFocus=0
@@ -33,9 +33,9 @@ target_link_libraries(k37_render PRIVATE K37RenderData juce::juce_audio_utils ju
 # the window's size kept (tools/render/ui_test.cpp)
 juce_add_console_app(k37_ui_test PRODUCT_NAME "k37_ui_test")
 target_sources(k37_ui_test PRIVATE ui_test.cpp
-    ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
+    ${R}/swtd-remote/SwtdRemote.cpp ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
     ${R}/dsp/konsequent.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c ${R}/dsp/fx.c)
-target_include_directories(k37_ui_test PRIVATE ${R}/dsp ${R}/src)
+target_include_directories(k37_ui_test PRIVATE ${R}/dsp ${R}/src ${R}/swtd-remote)
 get_target_property(K37_DEFS k37_render COMPILE_DEFINITIONS)
 target_compile_definitions(k37_ui_test PRIVATE ${K37_DEFS})
 target_link_libraries(k37_ui_test PRIVATE K37RenderData juce::juce_audio_utils juce::juce_recommended_config_flags)
