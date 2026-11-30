@@ -707,12 +707,21 @@ KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setResizeLimits(ks_ui::Panel::W * 2 / 5, ks_ui::Panel::H * 2 / 5, ks_ui::Panel::W * 3 / 2, ks_ui::Panel::H * 3 / 2);
     ready = true;
     setSize((int)std::lround(ks_ui::Panel::W * s), (int)std::lround(ks_ui::Panel::H * s));
+    addAndMakeVisible(help);
+    help.place(0.55f, 0.035f, 0.013f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        if (auto *k = dynamic_cast<ks_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
+        return f;
+    });
 }
 
 KsEditor::~KsEditor() { KsProcessor::rememberScale(proc.uiScale.load()); }
 
 void KsEditor::resized()
 {
+    help.place(0.55f, 0.035f, 0.013f);
     float s = (float)getWidth() / (float)ks_ui::Panel::W;
     zoom.resized();                          /* (the panel's scale, or the zoomed module's) */
     if (ready) proc.uiScale.store(s);    /* (not the sizes the editor passes through while it is made) */
