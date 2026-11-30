@@ -138,7 +138,8 @@ public:
             juce::StringArray rest; for (int i = start; i < words.size(); ++i) rest.add(words[i]);
             if (auto t = find(rest.joinIntoString(" ")); t.isNotEmpty()) return t;
         }
-        for (int end = words.size() - 1; end > 0; --end) {             /* or from the back */
+        for (int end = words.size() - 1; end > 0; --end) {             /* or a number at the back ("CUTOFF 1") */
+            if (words[end].length() > 2 && !words[end].containsOnly("0123456789")) break;
             juce::StringArray head; for (int i = 0; i < end; ++i) head.add(words[i]);
             if (auto t = find(head.joinIntoString(" ")); t.isNotEmpty()) return t;
         }
