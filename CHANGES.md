@@ -6,6 +6,7 @@ downloads are built into it, and the website and the Discord post follow.
 
 ## 0.5.0
 New: PHONE REMOTE. Click PHONE in the bottom strip, switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets the filter, both envelopes, the mixer as faders, Arp / Latch / Glide / Duo, reverb, PANIC and the presets - nothing to install. Windows may ask once about network access: allow it for private networks.
+New: your own phone page: tap EDIT on the phone to choose what is on it - hide controls, add any other control of the plugin, move and rename them, pick knob, fader or list and make your own tabs. Saved on this computer; DEFAULT brings the original page back.
 
 ## 0.4.2
 <!-- no-announce -->
