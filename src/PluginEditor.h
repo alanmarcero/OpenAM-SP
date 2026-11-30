@@ -6,6 +6,7 @@
  * instrument that gets played: dust, smudges, scratches, every knob a little different. Drawn at 1880 x 940 and
  * scaled to the window. */
 #pragma once
+#include "TipsText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 
@@ -186,5 +187,8 @@ private:
     ks_ui::Panel panel;
     szoom::Driver zoom{*this, panel, (float)ks_ui::Panel::W, (float)ks_ui::Panel::H, juce::Colour(0xffffa424), juce::Colour(0xffeceded)};   /* (the section zoom) */
     bool ready = false;
+    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
+    swtd::Tips tips { this, "konsequent-37", kTips };
+    swtd::HelpButton help { "konsequent-37" };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KsEditor)
 };
