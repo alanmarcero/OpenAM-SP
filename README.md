@@ -45,6 +45,7 @@ through the OpenMPC Installer.
 
 - **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW für diesen
   Parameter (MIDI Learn, Automation …).
+- **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
 - **Drehschalter** (OCTAVE, SOURCE, PATTERN): ziehen oder Mausrad, eine Stufe pro Rast.
 - **Taster mit Wert** (RANGE, OSC, TYPE, DEST …): klicken weiter, Shift-Klick zurück.
 - **KNOB SHIFT** (zwischen den Hüllkurven): die vier Regler jeder Hüllkurve werden zu DELAY, HOLD, VEL AMT und
