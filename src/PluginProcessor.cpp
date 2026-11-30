@@ -47,7 +47,40 @@ KsProcessor::KsProcessor()
     engine = ks_new(44100.0f);
     uiScale.store(lastScale());
     loadUserPresets();
+    setupRemote();
 }
+
+/* the phone remote: the filter, both envelopes, the mixer, glide, the arpeggiator, reverb, PANIC and the presets
+ * (< >) */
+void KsProcessor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    for (auto [p, label] : {std::pair{(int)P_CUTOFF, "Cutoff"}, {(int)P_RES, "Resonance"}, {(int)P_DRIVE, "Drive"}, {(int)P_EGAMT, "EG Amount"},
+                            {(int)P_KBTRACK, "Kbd Track"}, {(int)P_MX_FB, "Feedback"}})
+        remote.addParam(paramId(p), label, "FILTER");
+    for (auto [p, label] : {std::pair{(int)EF(E_A), "F Attack"}, {(int)EF(E_D), "F Decay"}, {(int)EF(E_S), "F Sustain"}, {(int)EF(E_R), "F Release"},
+                            {(int)EA(E_A), "A Attack"}, {(int)EA(E_D), "A Decay"}, {(int)EA(E_S), "A Sustain"}, {(int)EA(E_R), "A Release"}})
+        remote.addParam(paramId(p), label, "ENVELOPES");
+    for (auto [p, label] : {std::pair{(int)P_MX_O1, "Osc 1"}, {(int)P_MX_SUB, "Sub"}, {(int)P_MX_O2, "Osc 2"}, {(int)P_MX_NOISE, "Noise"},
+                            {(int)P_O2_BEAT, "Beat"}, {(int)P_VOLUME, "Volume"}})
+        remote.addParam(paramId(p), label, "MIXER", K::fader);
+    remote.addParam(paramId(P_AR_ON), "Arp", "PERFORM", K::toggle);
+    remote.addParam(paramId(P_AR_LATCH), "Latch", "PERFORM", K::toggle);
+    remote.addParam(paramId(P_GL_ON), "Glide", "PERFORM", K::toggle);
+    remote.addParam(paramId(P_DUO), "Duo", "PERFORM", K::toggle);
+    remote.addParam(paramId(P_AR_RATE), "Arp Rate", "PERFORM");
+    remote.addParam(paramId(P_GL_TIME), "Glide Time", "PERFORM");
+    remote.addParam(paramId(P_RV_MIX), "Reverb", "PERFORM");
+    remote.addAction("panic", "Panic", "PERFORM", [this] { panicRequest = 1; }, K::pad);
+    remote.setPresetHooks([this](int d) {
+                              const int n = getNumPrograms();
+                              if (n > 0)
+                                  setCurrentProgram((juce::jlimit(0, n - 1, program) + d + n) % n);
+                          },
+                          [this] { return getProgramName(program); });
+    remote.start();
+}
+
 
 /* the size last used, in Documents/KONSEQUENT 37/settings.xml (beside the presets): a new instance opens at it */
 static juce::File settingsFile()

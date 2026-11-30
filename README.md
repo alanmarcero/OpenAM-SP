@@ -77,3 +77,10 @@ Unofficial and independent: KONSEQUENT 37 is its own instrument, not made, endor
 maker.
 
 License: MPL-2.0.
+
+## Phone remote
+
+**PHONE** (in the bottom strip, after the formats): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets the filter, both envelopes, the mixer as faders, ARP / LATCH / GLIDE / DUO, arp rate, glide time, reverb, PANIC and the presets (< >).
+Nothing to install; *New link* makes old codes stop working. Windows may ask once about network access: allow it for
+private networks.
+
