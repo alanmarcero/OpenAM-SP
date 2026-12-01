@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.7.1
+- Fix: the window no longer opens larger than your screen. A fresh install (or a size kept from a bigger screen) now opens at most about 86 % of the screen wide and 78 % high, so the title bar and the resize corner stay in reach - e.g. in Cubase. (Thanks jptoojptoo for the report!)
+
 ## 0.7.0
 - New name: KONSEQUENT 73 (formerly KONSEQUENT 37). Your projects and your saved sounds carry over; delete the old KONSEQUENT 37 plugin files after installing.
 - New look: a graphite brushed-metal panel between teak cheeks, photorealistic knobs with coloured caps (each section its own colour), ice blue backlit buttons and displays.

@@ -12,6 +12,7 @@
                           swtd::HelpButton help { "aria" };  addAndMakeVisible(help);  help.setBounds(...)
 */
 #pragma once
+#include <cmath>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
@@ -240,5 +241,34 @@ private:
     juce::String slug;
     bool over = false;
 };
+
+/* ------------------------------------------------------------------------------------------------ fitToScreen --- */
+/* A plugin window never opens larger than the screen it is on: at most ~86 % of its width and ~78 % of its height
+ * (room for the DAW's window frame and title bar, so the resize corner stays reachable). Called at the end of the
+ * editor's constructor; it shrinks the window, keeping its proportions, only when it would not fit - whether it is a
+ * fresh install (no size kept yet) or a size kept from a bigger screen. Checked again once the window is on screen,
+ * on the display it actually opened on. */
+inline void fitToScreen(juce::Component &ed)
+{
+    auto fit = [](juce::Component &c, const juce::Displays::Display *d) {
+        if (d == nullptr || c.getWidth() <= 0 || c.getHeight() <= 0)
+            return;
+        const auto a = d->userArea;
+        const double maxW = a.getWidth() * 0.86, maxH = a.getHeight() * 0.78;
+        const double k = juce::jmin(1.0, maxW / c.getWidth(), maxH / c.getHeight());
+        if (k < 0.999)
+            c.setSize(juce::jmax(1, (int)std::floor(c.getWidth() * k)), juce::jmax(1, (int)std::floor(c.getHeight() * k)));
+    };
+    auto &ds = juce::Desktop::getInstance().getDisplays();
+    const juce::Displays::Display *d = ds.getDisplayForPoint(juce::Desktop::getMousePosition());
+    if (d == nullptr)
+        d = ds.getPrimaryDisplay();
+    fit(ed, d);
+    juce::Component::SafePointer<juce::Component> sp(&ed);
+    juce::Timer::callAfterDelay(300, [sp, fit] {
+        if (sp != nullptr && sp->isShowing())
+            fit(*sp, juce::Desktop::getInstance().getDisplays().getDisplayForRect(sp->getScreenBounds()));
+    });
+}
 
 } // namespace swtd
