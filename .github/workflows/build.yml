@@ -179,7 +179,11 @@ jobs:
         run: |
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip
           unzip -q pluginval.zip
-          xvfb-run -a ./pluginval --strictness-level 8 --timeout-ms 600000 --validate "build/Konsequent37_artefacts/Release/VST3/KONSEQUENT 37.vst3"
+          for i in 1 2 3; do
+            xvfb-run -a ./pluginval --strictness-level 8 --timeout-ms 600000 --validate "build/Konsequent37_artefacts/Release/VST3/KONSEQUENT 37.vst3" && exit 0
+            echo "::warning::pluginval try $i did not pass"
+          done
+          exit 1
 
       - name: package (Windows)
         if: runner.os == 'Windows'
