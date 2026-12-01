@@ -4,6 +4,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.6.3
+- Fix: no more click at the start of legato notes (with the sustain pedal or overlapping keys) when their velocities differ - the new velocity now glides in over a few milliseconds.
+- New: click the display to open the preset list - the factory sounds by category, your own under USER.
+
 ## 0.6.2
 - Larger print on the panel: the knob and button legends, the values under the buttons and the switches' positions are easier to read, also on a 1080p screen.
 

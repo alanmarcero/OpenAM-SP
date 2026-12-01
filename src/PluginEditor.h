@@ -104,8 +104,9 @@ public:
 class Display : public juce::Component
 {
 public:
-    explicit Display(Panel &p) : panel(p) {}
+    explicit Display(Panel &p) : panel(p) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
     void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;    /* the preset list: by category, then the user's own */
 private:
     Panel &panel;
 };

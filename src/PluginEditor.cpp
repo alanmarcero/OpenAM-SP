@@ -239,7 +239,13 @@ void Display::paint(juce::Graphics &g)
     auto in = r.reduced(14, 8);
     g.setFont(Fonts::get().oled(10.5f));
     g.setColour(C_OLED.withAlpha(0.55f));
-    g.drawText(top, in.removeFromTop(13), juce::Justification::left);
+    {
+        auto topRow = in.removeFromTop(13);
+        g.drawText(top, topRow, juce::Justification::left);
+        auto a = topRow.removeFromRight(10.0f).withSizeKeepingCentre(8.0f, 5.0f);   /* (the list opens on a click) */
+        juce::Path tri; tri.addTriangle(a.getX(), a.getY(), a.getRight(), a.getY(), a.getCentreX(), a.getBottom());
+        g.fillPath(tri);
+    }
     in.removeFromTop(3);
     g.setFont(Fonts::get().oled(21.0f));
     g.setColour(C_OLED.withAlpha(0.16f));
@@ -247,6 +253,39 @@ void Display::paint(juce::Graphics &g)
     g.setColour(C_OLED);
     g.drawFittedText(line.toUpperCase(), in.toNearestInt(), juce::Justification::left, 1, 0.7f);
     ks_art::glass(g, r.reduced(3.0f));
+}
+
+void Display::mouseDown(const juce::MouseEvent &)
+{
+    auto &P = panel.proc;
+    const int cur = P.getCurrentProgram();
+    juce::PopupMenu menu;
+    juce::StringArray cats;
+    for (int i = 0; i < KS_NPRESETS; i++) cats.addIfNotAlreadyThere(KS_PRESETS[i].category);
+    for (auto &c : cats) {
+        juce::PopupMenu sub;
+        bool here = false;
+        for (int i = 0; i < KS_NPRESETS; i++)
+            if (c == KS_PRESETS[i].category) {
+                sub.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 3) + "  " + KS_PRESETS[i].name, true, i == cur);
+                here = here || i == cur;
+            }
+        menu.addSubMenu(c, sub, true, nullptr, here);
+    }
+    const int nu = P.getNumPrograms() - KS_NPRESETS;
+    juce::PopupMenu user;
+    for (int i = 0; i < nu; i++) user.addItem(KS_NPRESETS + i + 1, P.getProgramName(KS_NPRESETS + i), true, KS_NPRESETS + i == cur);
+    if (nu == 0) user.addItem(-1, "(SAVE a sound to see it here)", false);
+    menu.addSeparator();
+    menu.addSubMenu("USER", user, true, nullptr, cur >= KS_NPRESETS);
+    juce::Component::SafePointer<Display> self(this);
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withMinimumWidth(getWidth()),
+                       [self](int r) {
+                           if (r <= 0 || self == nullptr) return;
+                           self->panel.proc.setCurrentProgram(r - 1);
+                           self->panel.lastTouched = -1;
+                           self->repaint();
+                       });
 }
 
 static juce::String noteName(int n)

@@ -153,6 +153,24 @@ int main(void)
         play(k, note, 1, 1.0f, "out/selfosc.wav", &bad, &ro);
         CHECK(ro > 0.02f, "the filter self-oscillates (RESONANCE 9.5, no oscillators)");
     }
+    /* legato notes of different velocities (held by the pedal): the VCA's gain glides, no click */
+    {
+        load(k, 0); ks_param(k, EA(E_VEL), 1.0f); ks_param(k, P_CUTOFF, 0.3f); ks_param(k, P_RES, 0.7f);
+        ks_sustain(k, 1);
+        float buf[2][64], prev = 0, prev2 = 0, worst = 0, typ = 0; long cnt = 0;
+        for (int b = 0; b < SR / 64; b++) {
+            if (b % 94 == 10) { int nn = 40 + (b / 94) % 7; ks_note_on(k, nn, (b / 94) % 2 ? 0.25f : 0.95f); ks_note_off(k, nn); }
+            ks_render(k, buf[0], buf[1], 64);
+            for (int i = 0; i < 64; i++) {
+                float d = fabsf(buf[0][i] - 2 * prev + prev2);
+                if (b > 20) { if (b % 94 >= 10 && b % 94 <= 12) worst = fmaxf(worst, d); else { typ += d; cnt++; } }
+                prev2 = prev; prev = buf[0][i];
+            }
+        }
+        ks_sustain(k, 0);
+        char m[96]; snprintf(m, sizeof m, "legato velocity change: no click (%.5f, the wave's own %.5f)", worst, typ / cnt);
+        CHECK(worst < 0.004f, m);
+    }
     /* the reverb: both spaces decay to silence; HOLD keeps the tail; nothing runs away at any setting */
     {
         static const ev_t hit[] = { { 0.0f, 0.3f, 48, 1 } };

@@ -81,7 +81,8 @@ struct ks {
     int latch_fresh;                     /* LATCH: the next key starts a new chord */
     /* the voice */
     int gate, n1, n2;                    /* the gate; the notes OSC 1 and OSC 2 play */
-    float vel, t1, t2, c1, c2, r1, r2;   /* glide: targets, current pitches, LCT's rates */
+    float vel, vels, t1, t2, c1, c2, r1, r2;   /* (vels: the velocity as the audio sees it, a few ms slewed) */
+    float velk;   /* glide: targets, current pitches, LCT's rates */
     int legato;                          /* the note now came while another was held */
     float bendv, mw, at;
     float ph1, ph2, phs, sub_sign;       /* the oscillators */
@@ -151,6 +152,7 @@ ks_t *ks_new(float sr)
     if (!k) return 0;
     k->seed = 0x2545F491u;
     k->sub_sign = 1.0f;
+    k->vel = k->vels = 1.0f;
     k->arp_note = k->arp_note2 = -1;
     k->seq_pos = -1;
     k->n1 = k->n2 = 48;
@@ -170,6 +172,7 @@ void ks_set_rate(ks_t *k, float sr)
     k->os = 0;
     set_os(k);
     k->smooth = 1.0f - expf(-1.0f / (0.004f * k->sr));
+    k->velk = 1.0f - expf(-1.0f / (0.003f * k->sr));
     if (k->fx) fx_set_rate(k->fx, k->sr);
     ks_all_off(k);
 }
@@ -552,7 +555,7 @@ static float pgm_source(ks_t *k, int m)
     case PS_AEG: return k->ae.lvl;
     case PS_LFO: return k->lfo[1 - m].val;
     case PS_NOISE: return k->white;
-    case PS_VEL: return k->vel;
+    case PS_VEL: return k->vels;
     case PS_AT: return k->at;
     case PS_MW: return k->mw;
     case PS_KEY: return ((float)k->n1 - 60.0f) / 24.0f;
@@ -569,6 +572,8 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         /* the knobs, smoothed */
         for (int p = 0; p < KS_NPARAM; p++) k->ps[p] += (k->p[p] - k->ps[p]) * k->smooth;
         const float *P = k->ps;
+        /* the velocity: a legato note's new velocity glides in over a few ms (a step in the VCA's gain clicks) */
+        k->vels += (k->vel - k->vels) * k->velk;
         /* the clock */
         float bpm = clock_bpm(k);
         if (k->p[P_AR_SYNC] > 0.5f && k->host_playing) k->ppq = k->host_ppq + (double)i * (double)k->host_bpm / 60.0 * (double)dt;
@@ -606,7 +611,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
             float s = (int)Mi[M_SOURCE] == SRC_EGPGM ? pgm_source(k, m) : lfoval[m];
             float f = 1.0f;                                   /* the controllers scale the bus */
             if (M[M_MW] > 0.0f) f *= 1.0f - M[M_MW] + M[M_MW] * k->mw;
-            if (M[M_VEL] > 0.0f) f *= 1.0f - M[M_VEL] + M[M_VEL] * k->vel;
+            if (M[M_VEL] > 0.0f) f *= 1.0f - M[M_VEL] + M[M_VEL] * k->vels;
             if (M[M_AT] > 0.0f) f *= 1.0f - M[M_AT] + M[M_AT] * k->at;
             s *= f;
             srcv[m] = s;
@@ -698,7 +703,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         float gf = k->p[P_ON_FB] > 0.5f ? LVL(P[P_MX_FB] + ms.fb) * 0.9f : 0;
 
         /* the filter's cutoff in octaves above 20 Hz */
-        float vel_f = 1.0f - P[EF(E_VEL)] * (1.0f - k->vel);
+        float vel_f = 1.0f - P[EF(E_VEL)] * (1.0f - k->vels);
         float ea = clampf(bip(P[P_EGAMT]) + ms.egamt * 2.0f, -1, 1);
         float oct = P[P_CUTOFF] * 9.966f + (curve2(ea) * 0.6f + ea * 0.4f) * 9.0f * fenv * vel_f +
                     (k->c1 - 48.0f) / 12.0f * P[P_KBTRACK] * 2.0f + ms.cutoff;   /* (the key tracking follows the glide, as the hardware's CV does) */
@@ -824,7 +829,7 @@ void ks_render(ks_t *k, float *L, float *R, int n)
         float dc = o - k->dcx + 0.9995f * k->dcy;
         k->dcx = o; k->dcy = dc;
         /* the VCA */
-        float vel_a = 1.0f - P[EA(E_VEL)] * (1.0f - k->vel);
+        float vel_a = 1.0f - P[EA(E_VEL)] * (1.0f - k->vels);
         float amp = aenv * vel_a * clampf(1.0f + ms.vca, 0.0f, 2.0f);
         float vol = P[P_VOLUME];
         float vca = dc * amp * 1.15f;
