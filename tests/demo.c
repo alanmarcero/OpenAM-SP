@@ -116,7 +116,7 @@ int main(void)
         static const ev_t riff[] = { { 0.0f, 0.18f, 40, 1 }, { 0.25f, 0.18f, 40, 0.6f }, { 0.5f, 0.18f, 52, 0.9f }, { 0.75f, 0.18f, 40, 0.6f },
                                      { 1.0f, 0.18f, 43, 1 }, { 1.25f, 0.18f, 40, 0.6f }, { 1.5f, 0.4f, 47, 1 }, { 2.0f, 0.18f, 38, 1 },
                                      { 2.25f, 0.18f, 38, 0.7f }, { 2.5f, 0.18f, 50, 1 }, { 2.75f, 0.18f, 38, 0.6f }, { 3.0f, 0.8f, 45, 1 } };
-        load(k, find("MOOG FAT")); play(k, riff, 12, 4.5f, "out/moogfat.wav", &bad, 0);
+        load(k, find("FETTES BRETT")); play(k, riff, 12, 4.5f, "out/moogfat.wav", &bad, 0);
         load(k, find("SUB PRESSURE")); play(k, riff, 12, 4.5f, "out/subpressure.wav", &bad, 0);
         load(k, find("PUNCH FUNK")); play(k, riff, 12, 4.5f, "out/punchfunk.wav", &bad, 0);
         load(k, find("DIRTY GROWL")); play(k, riff, 12, 4.5f, "out/dirtygrowl.wav", &bad, 0);
