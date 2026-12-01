@@ -158,14 +158,14 @@ void Button::paint(juce::Graphics &g)
     g.setFont(Fonts::get().label(10.5f));
     if (kind == CYCLE && showValue) {
         g.setColour(C_TEXT);
-        g.drawFittedText(label, 0, (int)b.getBottom() + 4, getWidth(), 12, juce::Justification::centredTop, 1, 0.7f);
-        g.setFont(Fonts::get().oled(10.5f));
+        g.drawFittedText(label, 0, (int)b.getBottom() + 3, getWidth(), 15, juce::Justification::centredTop, 1, 0.7f);
+        g.setFont(Fonts::get().oled(10.5f * Fonts::printScale));   /* (the value as large as the print) */
         g.setColour(panel.amber.brighter(0.2f));
-        g.drawFittedText(ksValueText(index(), value()), 0, (int)b.getBottom() + 17, getWidth(), 12, juce::Justification::centredTop, 1, 0.6f);
+        g.drawFittedText(ksValueText(index(), value()), 0, (int)b.getBottom() + 18, getWidth(), 15, juce::Justification::centredTop, 1, 0.6f);
         return;
     }
     g.setColour(on ? C_WHITE : Colour(0xffb4b6b9));
-    g.drawFittedText(label, 0, (int)b.getBottom() + 4, getWidth(), 13, juce::Justification::centredTop, 1, 0.7f);
+    g.drawFittedText(label, 0, (int)b.getBottom() + 3, getWidth(), 16, juce::Justification::centredTop, 1, 0.7f);
 }
 
 void Button::mouseDown(const juce::MouseEvent &e)
@@ -196,7 +196,7 @@ void LedRow::paint(juce::Graphics &g)
         float cx = cw * ((float)i + 0.5f);
         g.setFont(Fonts::get().label(10.5f));
         g.setColour(i == sel ? C_WHITE : C_DIM);
-        g.drawText(names[(size_t)i], juce::Rectangle<float>(cx - cw * 0.5f, 0, cw, 13), juce::Justification::centred);
+        g.drawFittedText(names[(size_t)i], juce::Rectangle<float>(cx - cw * 0.5f, -1, cw, 15).toNearestInt(), juce::Justification::centred, 1, 0.6f);
         juce::Rectangle<float> led(cx - 4.5f, 17.0f, 9.0f, 9.0f);
         g.setColour(Colour(0xff050505)); g.fillEllipse(led.expanded(1.5f));
         if (i == sel) {
@@ -533,15 +533,15 @@ void Panel::paintKnob(juce::Graphics &g, Knob &k)
             float rr = r1 + 11.0f;
             g.setFont(Fonts::get().label(9.5f));
             g.setColour(i == (int)std::lround(k.value()) ? C_WHITE : Colour(0xffa7a9ac));
-            g.drawText(k.stepLabels[(size_t)i], juce::Rectangle<float>(cx + std::sin(a) * rr - 22, cy - std::cos(a) * rr - 6, 44, 12), juce::Justification::centred);
+            g.drawText(k.stepLabels[(size_t)i], juce::Rectangle<float>(cx + std::sin(a) * rr - 22, cy - std::cos(a) * rr - 7, 44, 14).withSizeKeepingCentre(60.0f, 14.0f), juce::Justification::centred, false);
         }
     }
     if (!step && (k.minText.isNotEmpty() || k.maxText.isNotEmpty())) {   /* the scale's ends, beside it */
         g.setFont(Fonts::get().label(9.0f));
         g.setColour(Colour(0xff9c9ea2));
         float rr = ring * 0.5f + 4.0f;
-        if (k.minText.isNotEmpty()) g.drawText(k.minText, juce::Rectangle<float>(cx - rr - 26, cy + rr * 0.42f, 24, 11), juce::Justification::right);
-        if (k.maxText.isNotEmpty()) g.drawText(k.maxText, juce::Rectangle<float>(cx + rr + 2, cy + rr * 0.42f, 28, 11), juce::Justification::left);
+        if (k.minText.isNotEmpty()) g.drawText(k.minText, juce::Rectangle<float>(cx - rr - 30, cy + rr * 0.42f - 1, 28, 13), juce::Justification::right);
+        if (k.maxText.isNotEmpty()) g.drawText(k.maxText, juce::Rectangle<float>(cx + rr + 2, cy + rr * 0.42f - 1, 32, 13), juce::Justification::left);
     }
     auto img = ks_art::knob(d, (juce::uint32)(k.label.hashCode() ^ (k.getX() * 31 + k.getY())));
     float size = d + 26.0f;
@@ -549,7 +549,7 @@ void Panel::paintKnob(juce::Graphics &g, Knob &k)
     bool alt = k.alt >= 0 && shift;
     g.setColour(alt ? amber.brighter(0.3f) : Colour(0xffdcdddf));
     g.setFont(Fonts::get().label(11.5f));
-    g.drawFittedText(k.shownLabel(), (int)b.getX() - 4, (int)(b.getY() + ring + 4), (int)b.getWidth() + 8, 17, juce::Justification::centredTop, 1, 0.6f);
+    g.drawFittedText(k.shownLabel(), (int)b.getX() + 1, (int)(b.getY() + ring + 4), (int)b.getWidth() - 2, 17, juce::Justification::centredTop, 1, 0.55f);
 }
 
 void Panel::paint(juce::Graphics &g)
@@ -690,7 +690,7 @@ KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
     /* the size: the project's (or, in a new instance, the last one used); read before the limits below, which resize
        the editor on their own and would otherwise overwrite it with their minimum */
-    Fonts::printScale = 1.1f;            /* (the desktop panel's print: a little larger; the window opens larger too) */
+    Fonts::printScale = 1.3f;            /* (the desktop panel's print: larger, readable on a 1080p screen too) */
     /* (never set: as large as the screen comfortably allows, at most the panel's own size) */
     float s = proc.uiScale.load();
     if (s <= 0.0f) {
