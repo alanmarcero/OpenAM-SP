@@ -1,8 +1,14 @@
-# KONSEQUENT 37 – changes
+# KONSEQUENT 73 (formerly KONSEQUENT 37) – changes
 
 The newest first. To release a new version: raise the number in VERSION and put its notes here under
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
+
+## 0.7.0
+- New name: KONSEQUENT 73 (formerly KONSEQUENT 37). Your projects and your saved sounds carry over; delete the old KONSEQUENT 37 plugin files after installing.
+- New look: a graphite brushed-metal panel between teak cheeks, photorealistic knobs with coloured caps (each section its own colour), ice blue backlit buttons and displays.
+- The sections now follow the signal: oscillators, mixer, filter, envelopes, then modulation, glide and arpeggiator.
+- Dust and smudges now lie on the panel only, never over the knobs. The MPC version has the new look too.
 
 ## 0.6.4
 <!-- no-announce -->

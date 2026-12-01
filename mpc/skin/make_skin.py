@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-# Copyright (C) 2026 swtdr34mz (KONSEQUENT 37)
+# Copyright (C) 2026 swtdr34mz (KONSEQUENT 73)
 """The MPC skin (Plugin Skins/: TUI.json, Q-Links.json and the pictures) from the renderer's output.
 
     python3 mpc/skin/make_skin.py <render folder> mpc/plugin/skins

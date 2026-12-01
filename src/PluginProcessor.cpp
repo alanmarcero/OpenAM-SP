@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cmath>
@@ -82,11 +82,17 @@ void KsProcessor::setupRemote()
 }
 
 
-/* the size last used, in Documents/KONSEQUENT 37/settings.xml (beside the presets): a new instance opens at it */
-static juce::File settingsFile()
+/* the user's folder, Documents/KONSEQUENT 73 (the presets, the settings); the first time, what was saved under the
+ * old name (Documents/KONSEQUENT 37) is copied over, so nobody's sounds go missing with the new name */
+static juce::File userFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("KONSEQUENT 37").getChildFile("settings.xml");
+    auto docs = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+    auto now = docs.getChildFile("KONSEQUENT 73"), old = docs.getChildFile("KONSEQUENT 37");
+    if (!now.exists() && old.isDirectory()) old.copyDirectoryTo(now);
+    return now;
 }
+/* the size last used, in settings.xml (beside the presets): a new instance opens at it */
+static juce::File settingsFile() { return userFolder().getChildFile("settings.xml"); }
 float KsProcessor::lastScale()
 {
     if (auto xml = juce::XmlDocument::parse(settingsFile()))
@@ -219,7 +225,7 @@ const juce::String KsProcessor::getProgramName(int index)
 
 juce::File KsProcessor::presetFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("KONSEQUENT 37").getChildFile("Presets");
+    return userFolder().getChildFile("Presets");
 }
 
 void KsProcessor::loadUserPresets()

@@ -1,4 +1,4 @@
-/* KONSEQUENT 37: the engine's tests, a CPU check and the demo sounds (WAV files).
+/* KONSEQUENT 73: the engine's tests, a CPU check and the demo sounds (WAV files).
  *   cc -O2 demo.c ../dsp/konsequent.c ../dsp/params.c ../dsp/params_data.c ../dsp/presets.c ../dsp/fx.c -lm && ./demo */
 #include "../dsp/konsequent.h"
 #include "../dsp/presets.h"

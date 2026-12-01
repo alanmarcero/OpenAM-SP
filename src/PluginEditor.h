@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
-/* KONSEQUENT 37's panel: brushed black aluminium between walnut cheeks, knurled knobs with spun-aluminium caps,
- * rotary switches, backlit amber buttons, an OLED display. The main panel holds what you play with; the band below
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
+/* KONSEQUENT 73's panel: graphite brushed aluminium between teak cheeks, rendered phenolic knobs with coloured caps
+ * (each section its colour), rotary switches, backlit ice blue buttons, a display. The main panel holds what you play with; the band below
  * it (EDIT) holds what a hardware synth hides in its menus, and at its right the REVERB. Over it all the life of an
  * instrument that gets played: dust, smudges, scratches, every knob a little different. Drawn at 1880 x 940 and
  * scaled to the window. */
@@ -13,6 +13,8 @@
 juce::String ksValueText(int i, float v);
 
 namespace ks_ui {
+juce::Colour sectionColour(const juce::String &title);
+int sectionCap(const juce::String &title);
 
 struct Fonts {
     juce::Typeface::Ptr semi, bold, mono;
@@ -67,6 +69,7 @@ public:
     void mouseDoubleClick(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     int size;
+    int cap = 0;                         /* its cap's colour: 0 black, 1 cream, 2 red, 3 blue, 4 grey */
     float diameter() const { return size == 2 ? 70.0f : size == 1 ? 50.0f : 38.0f; }
     std::vector<juce::String> stepLabels;    /* a rotary switch: the names around it */
     juce::String minText, maxText;           /* a scale's ends ("0" "10", "-5" "+5") */
@@ -146,7 +149,7 @@ public:
     void paint(juce::Graphics &) override;
     void touched(int index);
     KsProcessor &proc;
-    juce::Colour amber{ 0xffffa424 };
+    juce::Colour amber{ 0xff6cc8ff };      /* (the buttons' ice blue light; the name kept) */
     int lastTouched = -1;
     juce::uint32 touchedAt = 0;
     juce::uint32 blinkPhase = 0;

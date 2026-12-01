@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
-/* KONSEQUENT 37 as a plugin (VST3, AU on the Mac, LV2 and VST3 on Linux) and a standalone app: the engine
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
+/* KONSEQUENT 73 as a plugin (VST3, AU on the Mac, LV2 and VST3 on Linux) and a standalone app: the engine
  * (dsp/konsequent.h), its parameters for the host (automation, saved with the project), the factory sounds as the
  * host's programs, MIDI in, the sequence saved with the project, the user's own presets. */
 #pragma once
@@ -24,7 +24,7 @@ public:
     juce::AudioProcessorEditor *createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "KONSEQUENT 37"; }
+    const juce::String getName() const override { return "KONSEQUENT 73"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -39,7 +39,7 @@ public:
     void getStateInformation(juce::MemoryBlock &destData) override;
     void setStateInformation(const void *data, int sizeInBytes) override;
 
-    /* the user's own sounds (SAVE): files in Documents/KONSEQUENT 37/Presets, after the factory ones */
+    /* the user's own sounds (SAVE): files in Documents/KONSEQUENT 73/Presets, after the factory ones */
     struct UserPreset { juce::String name; std::vector<float> v; };
     std::vector<UserPreset> userPresets;
     static juce::File presetFolder();
@@ -78,7 +78,7 @@ private:
 
 public:
     /* the phone remote (swtd-remote/): the main controls from a phone on the Wi-Fi */
-    swtd::remote::Remote remote{"KONSEQUENT 37", juce::Colour(0xffe8382f), this};
+    swtd::remote::Remote remote{"KONSEQUENT 73", juce::Colour(0xffe8382f), this};
 
 private:
     void setupRemote();

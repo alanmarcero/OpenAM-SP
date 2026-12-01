@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 /* The parameters' functions (the tables: params_data.c) and the knobs' curves, shared with the engine. */
 #include "konsequent.h"
 #include <math.h>

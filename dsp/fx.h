@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
-/* KONSEQUENT 37's REVERB, after the synth (mono in, stereo out): a lush, modulated algorithmic reverb with two spaces,
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
+/* KONSEQUENT 73's REVERB, after the synth (mono in, stereo out): a lush, modulated algorithmic reverb with two spaces,
  * PLATE (a dense figure-eight tank) and CATHEDRAL (a large eight-line feedback network); DECAY (to an endless hold at
  * the top), MODULATE, TONE (the damping inside the tail), MIX. The rest has fixed values set for a bass (a short
  * predelay, a mid size, the lows kept out of the tail); a PITCH shift in the tail and a SWELL are in the engine, off.

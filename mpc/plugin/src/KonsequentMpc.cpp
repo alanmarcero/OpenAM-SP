@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// Copyright (C) 2026 swtdr34mz (KONSEQUENT 37)
+// Copyright (C) 2026 swtdr34mz (KONSEQUENT 73)
 //
-// KONSEQUENT 37 for the MPC: the same engine as the VST3 (dsp/), hosted by the MPC Plugin SDK's framework
+// KONSEQUENT 73 for the MPC: the same engine as the VST3 (dsp/), hosted by the MPC Plugin SDK's framework
 // (mpc_plugin.h). mpc/build.py copies the engine beside this file (its C as C++) and generates params_data.cpp.
 //
 // Parameters (their ids never change; new ones only at the end):
@@ -180,7 +180,7 @@ private:
     static mpc::PluginInfo makeInfo()
     {
         mpc::PluginInfo i;
-        i.name = "KONSEQUENT 37";
+        i.name = "KONSEQUENT 73";
         i.vendor = "swtdr34mz";
         i.uniqueId = MPC_FOURCC('K', '3', '7', 'x');
         i.version = 1000;

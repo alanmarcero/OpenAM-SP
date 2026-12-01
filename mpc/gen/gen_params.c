@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 /* The MPC build's parameter tables: the MPC SDK compiles C++ only, and dsp/params_data.c uses C's designated
  * initialisers. Built natively (as C) and run by mpc/build.py, this writes them out in order:
  *

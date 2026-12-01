@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 /* The panel as a picture (for the README, the website and checking the look without a DAW):
  *   k37_render out.png [preset number] [scale] [shift]                                                         */
 #include "../../src/PluginEditor.h"

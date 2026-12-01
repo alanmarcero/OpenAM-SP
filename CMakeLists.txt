@@ -1,4 +1,4 @@
-# KONSEQUENT 37 - the plugin (VST3; AU on the Mac; LV2 on Linux) and the standalone app, with JUCE 8.
+# KONSEQUENT 73 - the plugin (VST3; AU on the Mac; LV2 on Linux) and the standalone app, with JUCE 8.
 #   cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release
 # JUCE comes from GitHub (or -DK37_JUCE_DIR=/path/to/JUCE).
 cmake_minimum_required(VERSION 3.22)
@@ -14,7 +14,7 @@ if(MSVC)
 endif()
 
 file(STRINGS VERSION K37_VERSION LIMIT_COUNT 1)
-project(KONSEQUENT37 VERSION ${K37_VERSION} LANGUAGES C CXX)
+project(KONSEQUENT73 VERSION ${K37_VERSION} LANGUAGES C CXX)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -44,7 +44,7 @@ else()
 endif()
 
 juce_add_plugin(Konsequent37
-    PRODUCT_NAME "KONSEQUENT 37"
+    PRODUCT_NAME "KONSEQUENT 73"
     COMPANY_NAME "swtdr34mz"
     BUNDLE_ID "com.swtdr34mz.konsequent37"
     PLUGIN_MANUFACTURER_CODE Swtd

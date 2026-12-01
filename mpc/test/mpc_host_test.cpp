@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 /* A test host for the MPC build's native library: it loads it as the MPC does (its host contract, the SDK's
  * docs/host-contract.md: open twice, parameter 0 nudged on every prepare, processing in place, any block of 32 to 512
  * frames, MIDI before each block, the transport, chunks saved and restored) and checks what a plugin on the MPC must
@@ -245,7 +245,7 @@ int main(int argc, char **argv)
     check(!(p.e->flags & effFlagsHasEditor), "no editor (the MPC draws the skin)");
     std::printf("  %s by %s, %d parameters, %d programs\n", p.str(effGetEffectName).c_str(), p.str(effGetVendorString).c_str(),
                 p.e->numParams, p.e->numPrograms);
-    check(p.str(effGetEffectName) == "KONSEQUENT 37" && p.str(effGetVendorString) == "swtdr34mz", "names as in plugin.json");
+    check(p.str(effGetEffectName) == "KONSEQUENT 73" && p.str(effGetVendorString) == "swtdr34mz", "names as in plugin.json");
 
     /* the MPC's load sequence: open, the queries, open again, program 0, names */
     p.d(effSetSampleRate, 0, 0, nullptr, 44100.0f);

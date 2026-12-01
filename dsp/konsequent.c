@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
-/* KONSEQUENT 37's engine (see konsequent.h). One voice, two pitches (DUO): the oscillators, the sub, the noise, the
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
+/* KONSEQUENT 73's engine (see konsequent.h). One voice, two pitches (DUO): the oscillators, the sub, the noise, the
  * mixer and its feedback, the ladder and MULTIDRIVE run oversampled; the envelopes, the LFOs, glide, the arpeggiator
  * and the sequencer run once a sample at the output rate. */
 #include "konsequent.h"

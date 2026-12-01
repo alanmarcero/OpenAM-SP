@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 /* The window's size kept: an editor resized, closed and opened again opens at that size; the size goes with the
  * project (state saved, a new instance loads it); a new instance without a project opens at the size last used.
  *   k37_ui_test                                                                                                */

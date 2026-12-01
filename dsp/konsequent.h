@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
-/* KONSEQUENT 37: a two-note paraphonic analogue-modelling synthesizer.
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
+/* KONSEQUENT 73: a two-note paraphonic analogue-modelling synthesizer.
  *
  *   sources   OSC 1 and OSC 2 (a continuous wave: triangle - saw - square - narrow pulse, 16'..2'), OSC 2's FREQUENCY
  *             (+-7 semitones, +-3 octaves as a drone) and BEAT FREQ (+-3.5 Hz), HARD SYNC, KB RESET, DUO MODE (OSC 2

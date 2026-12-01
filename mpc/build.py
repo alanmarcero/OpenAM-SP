@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-# Copyright (C) 2026 swtdr34mz (KONSEQUENT 37)
-"""KONSEQUENT 37 for the MPC: builds the plugin folder with Akai's MPC Plugin SDK.
+# Copyright (C) 2026 swtdr34mz (KONSEQUENT 73)
+"""KONSEQUENT 73 for the MPC: builds the plugin folder with Akai's MPC Plugin SDK.
 
 The SDK builds a project of C++ files in one src/ folder. This makes that project from this repository, so the MPC
 plugin always has the same engine as the VST3 (nothing copied by hand):
 
-  1. mpc/build/KONSEQUENT 37/          the SDK project: plugin.json and README.md from mpc/plugin/; in src/ KonsequentMpc.cpp and the
+  1. mpc/build/KONSEQUENT 73/          the SDK project: plugin.json and README.md from mpc/plugin/; in src/ KonsequentMpc.cpp and the
                               engine (dsp/konsequent.c, params.c, presets.c as .cpp: C that is C++ too, and their headers)
   2. params_data.cpp          the parameter tables, written out by mpc/gen/gen_params.c (built here as C with the
                               computer's own compiler: dsp/params_data.c uses C's designated initialisers)
@@ -15,7 +15,7 @@ plugin always has the same engine as the VST3 (nothing copied by hand):
 
     python3 mpc/build.py --sdk /path/to/mpc-plugin-builder-sdk [--target native|arm32|arm64|all] [--toolchain zig|gcc]
 
-The result: mpc/build/KONSEQUENT 37/build/swtdr34mz - VST - KONSEQUENT 37/ (copy it into "VST2 Plugins" on a drive of the MPC).
+The result: mpc/build/KONSEQUENT 73/build/swtdr34mz - VST - KONSEQUENT 73/ (copy it into "VST2 Plugins" on a drive of the MPC).
 """
 import argparse
 import os
@@ -25,7 +25,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-NAME = "KONSEQUENT 37"
+NAME = "KONSEQUENT 73"
 ENGINE = {"dsp/konsequent.c": "konsequent.cpp", "dsp/params.c": "params.cpp", "dsp/presets.c": "presets.cpp",
           "dsp/fx.c": "fx.cpp", "dsp/fx.h": "fx.h",
           "dsp/konsequent.h": "konsequent.h", "dsp/presets.h": "presets.h"}

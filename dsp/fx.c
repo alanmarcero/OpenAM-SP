@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
-/* KONSEQUENT 37's REVERB (see fx.h), one sample at a time:
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
+/* KONSEQUENT 73's REVERB (see fx.h), one sample at a time:
  *   PREDELAY -> input bandwidth -> 4 input diffusers -> the tank:
  *     PLATE      two cross-coupled branches (a modulated allpass, a line, damping, an allpass, a line), the outputs
  *                taken from seven points of the tank on each side

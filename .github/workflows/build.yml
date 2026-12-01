@@ -1,4 +1,4 @@
-# Builds KONSEQUENT 37 for Windows (VST3), the Mac (VST3, AU, Standalone; Apple Silicon and Intel), Linux (VST3,
+# Builds KONSEQUENT 73 for Windows (VST3), the Mac (VST3, AU, Standalone; Apple Silicon and Intel), Linux (VST3,
 # LV2, Standalone) and the MPC (arm32, arm64, with the Open MPC catalog's zips) on every push, checks it with pluginval, runs the engine's tests and renders the panel.
 # The zips are under the run's "Artifacts"; a tag v* (or a release published on GitHub) also puts them in its release.
 # Mac runners are scarce (a few at a time for the whole account): the Mac builds only on a release (tag, release,
@@ -40,7 +40,7 @@ jobs:
           ./demo
       - uses: actions/upload-artifact@v4
         with:
-          name: KONSEQUENT37-demo-sounds
+          name: KONSEQUENT73-demo-sounds
           path: tests/out/*.wav
 
   # the panel as pictures (tools/render): the look, checked without a DAW
@@ -62,10 +62,10 @@ jobs:
           xvfb-run -a build-render/k37_ui_test_artefacts/Release/k37_ui_test || build-render/k37_ui_test_artefacts/Release/k37_ui_test
       - uses: actions/upload-artifact@v4
         with:
-          name: KONSEQUENT37-panel
+          name: KONSEQUENT73-panel
           path: shots/*.png
 
-  # KONSEQUENT 37 for the MPC (mpc/): the SDK project made from the shared engine, built with Akai's MPC Plugin SDK (its Zig
+  # KONSEQUENT 73 for the MPC (mpc/): the SDK project made from the shared engine, built with Akai's MPC Plugin SDK (its Zig
   # cross compiler: arm32 and arm64), checked by the SDK's host simulator and validator; the plugin folder zipped
   mpc:
     runs-on: ubuntu-latest
@@ -92,19 +92,19 @@ jobs:
       - name: host test (the native build)
         run: |
           g++ -std=c++17 -O2 -Impc-sdk/framework mpc/test/mpc_host_test.cpp -ldl -o mpc_host_test
-          ./mpc_host_test "$(ls "mpc/build/KONSEQUENT 37/build/native/"*.so | head -1)"
+          ./mpc_host_test "$(ls "mpc/build/KONSEQUENT 73/build/native/"*.so | head -1)"
       - name: package
         run: |
-          cd "mpc/build/KONSEQUENT 37/build"
-          file "swtdr34mz - VST - KONSEQUENT 37/VST/"*.so
-          cp "../README.md" "swtdr34mz - VST - KONSEQUENT 37/README.md"
-          zip -qr "$GITHUB_WORKSPACE/KONSEQUENT37-MPC.zip" "swtdr34mz - VST - KONSEQUENT 37"
+          cd "mpc/build/KONSEQUENT 73/build"
+          file "swtdr34mz - VST - KONSEQUENT 73/VST/"*.so
+          cp "../README.md" "swtdr34mz - VST - KONSEQUENT 73/README.md"
+          zip -qr "$GITHUB_WORKSPACE/KONSEQUENT73-MPC.zip" "swtdr34mz - VST - KONSEQUENT 73"
       - uses: actions/upload-artifact@v4
         with:
-          name: KONSEQUENT37-MPC
-          path: KONSEQUENT37-MPC.zip
+          name: KONSEQUENT73-MPC
+          path: KONSEQUENT73-MPC.zip
       # the Open MPC catalog's own zips: its tools (pinned) turn the SDK folder into one zip per CPU
-      # (KONSEQUENT37-<version>-mpc-armv7.zip / -mpc-aarch64.zip, with install.sh and mpc-plugin.json), checked with its
+      # (KONSEQUENT73-<version>-mpc-armv7.zip / -mpc-aarch64.zip, with install.sh and mpc-plugin.json), checked with its
       # catalog_check.py --catalog; the output and each zip's SHA-256 go in the job summary (for the catalog PR)
       - name: the Open MPC catalog's tools (pinned)
         run: |
@@ -115,9 +115,9 @@ jobs:
       - name: catalog zips (per CPU) and the SDK zip
         run: |
           v=$(python3 -c "import json; print(json.load(open('mpc/plugin/plugin.json'))['version'])")
-          python3 openmpc/tools/sdk_release.py "mpc/build/KONSEQUENT 37/build/swtdr34mz - VST - KONSEQUENT 37" --version "$v" \
+          python3 openmpc/tools/sdk_release.py "mpc/build/KONSEQUENT 73/build/swtdr34mz - VST - KONSEQUENT 73" --version "$v" \
             --id konsequent-37 --repo swtdr34mz-afk/Konsequent-37 --license MPL-2.0 -o dist
-          cp KONSEQUENT37-MPC.zip "dist/KONSEQUENT37-$v-mpc-sdk.zip"
+          cp KONSEQUENT73-MPC.zip "dist/KONSEQUENT73-$v-mpc-sdk.zip"
           {
             echo "## Open MPC catalog zips ($v)"
             for z in dist/*-mpc-armv7.zip dist/*-mpc-aarch64.zip; do
@@ -132,7 +132,7 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: KONSEQUENT37-catalog
+          name: KONSEQUENT73-catalog
           path: dist/*.zip
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'release' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -169,7 +169,7 @@ jobs:
             try { Invoke-WebRequest -Uri https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile pluginval.zip; Expand-Archive pluginval.zip -DestinationPath pluginval; break }
             catch { if ($i -eq 6) { throw }; Start-Sleep -Seconds 10 }
           }
-          $p = Start-Process -FilePath pluginval/pluginval.exe -ArgumentList '--strictness-level','8','--timeout-ms','600000','--output-dir','pluginval-log','--validate','"build/Konsequent37_artefacts/Release/VST3/KONSEQUENT 37.vst3"' -Wait -PassThru -NoNewWindow
+          $p = Start-Process -FilePath pluginval/pluginval.exe -ArgumentList '--strictness-level','8','--timeout-ms','600000','--output-dir','pluginval-log','--validate','"build/Konsequent37_artefacts/Release/VST3/KONSEQUENT 73.vst3"' -Wait -PassThru -NoNewWindow
           Get-ChildItem pluginval-log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName | Select-Object -Last 60 }
           if ($p.ExitCode -ne 0) { throw "pluginval failed ($($p.ExitCode))" }
 
@@ -180,7 +180,7 @@ jobs:
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip
           unzip -q pluginval.zip
           for i in 1 2 3; do
-            xvfb-run -a ./pluginval --strictness-level 8 --timeout-ms 600000 --validate "build/Konsequent37_artefacts/Release/VST3/KONSEQUENT 37.vst3" && exit 0
+            xvfb-run -a ./pluginval --strictness-level 8 --timeout-ms 600000 --validate "build/Konsequent37_artefacts/Release/VST3/KONSEQUENT 73.vst3" && exit 0
             echo "::warning::pluginval try $i did not pass"
           done
           exit 1
@@ -190,11 +190,11 @@ jobs:
         shell: pwsh
         run: |
           $a = "build/Konsequent37_artefacts/Release"
-          $o = "KONSEQUENT37-Windows"
+          $o = "KONSEQUENT73-Windows"
           New-Item -ItemType Directory -Force $o | Out-Null
-          Copy-Item -Recurse "$a/VST3/KONSEQUENT 37.vst3" $o/
+          Copy-Item -Recurse "$a/VST3/KONSEQUENT 73.vst3" $o/
           Copy-Item README.md $o/
-          Compress-Archive -Path $o -DestinationPath KONSEQUENT37-Windows.zip
+          Compress-Archive -Path $o -DestinationPath KONSEQUENT73-Windows.zip
 
       - name: auval (macOS)
         if: runner.os == 'macOS'
@@ -202,7 +202,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
-          cp -R "build/Konsequent37_artefacts/Release/AU/KONSEQUENT 37.component" ~/Library/Audio/Plug-Ins/Components/
+          cp -R "build/Konsequent37_artefacts/Release/AU/KONSEQUENT 73.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
           auval -v aumu K37x Swtd
 
@@ -211,11 +211,11 @@ jobs:
         shell: bash
         run: |
           a="build/Konsequent37_artefacts/Release"
-          o=KONSEQUENT37-macOS
+          o=KONSEQUENT73-macOS
           mkdir -p $o
-          cp -R "$a/VST3/KONSEQUENT 37.vst3" "$a/AU/KONSEQUENT 37.component" "$a/Standalone/KONSEQUENT 37.app" $o/
+          cp -R "$a/VST3/KONSEQUENT 73.vst3" "$a/AU/KONSEQUENT 73.component" "$a/Standalone/KONSEQUENT 73.app" $o/
           for b in $o/*.vst3 $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
-          lipo -info "$o/KONSEQUENT 37.vst3/Contents/MacOS/KONSEQUENT 37"
+          lipo -info "$o/KONSEQUENT 73.vst3/Contents/MacOS/KONSEQUENT 73"
           cp README.md $o/
           ditto -c -k --sequesterRsrc --keepParent $o $o.zip
           # the installer: VST3, AU and app in their folders, no xattr step (packaging/macos/build_pkg.sh)
@@ -226,9 +226,9 @@ jobs:
         shell: bash
         run: |
           a="build/Konsequent37_artefacts/Release"
-          o=KONSEQUENT37-Linux
+          o=KONSEQUENT73-Linux
           mkdir -p $o
-          cp -R "$a/VST3/KONSEQUENT 37.vst3" "$a/LV2/KONSEQUENT 37.lv2" "$a/Standalone/KONSEQUENT 37" $o/
+          cp -R "$a/VST3/KONSEQUENT 73.vst3" "$a/LV2/KONSEQUENT 73.lv2" "$a/Standalone/KONSEQUENT 73" $o/
           cp README.md $o/
           tar czf $o.tar.gz $o
 
@@ -247,17 +247,17 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: KONSEQUENT37-${{ matrix.name }}
+          name: KONSEQUENT73-${{ matrix.name }}
           path: |
-            KONSEQUENT37-*.zip
-            KONSEQUENT37-*.tar.gz
-            KONSEQUENT37-*.pkg
+            KONSEQUENT73-*.zip
+            KONSEQUENT73-*.tar.gz
+            KONSEQUENT73-*.pkg
 
       - name: release
         if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'release' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            KONSEQUENT37-*.zip
-            KONSEQUENT37-*.tar.gz
-            KONSEQUENT37-*.pkg
+            KONSEQUENT73-*.zip
+            KONSEQUENT73-*.tar.gz
+            KONSEQUENT73-*.pkg

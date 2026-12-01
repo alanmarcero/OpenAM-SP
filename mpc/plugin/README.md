@@ -1,6 +1,6 @@
-# KONSEQUENT 37 for the MPC
+# KONSEQUENT 73 for the MPC
 
-The KONSEQUENT 37 synth as a plugin for Akai MPC standalone hardware: the same engine as the VST3, built with Akai's
+The KONSEQUENT 73 synth as a plugin for Akai MPC standalone hardware: the same engine as the VST3, built with Akai's
 MPC Plugin SDK. A two-note paraphonic analog-style synth: two oscillators morphing from triangle through saw and
 square to narrow pulse, a sub oscillator, pink noise, mixer feedback, a ladder filter with 6/12/18/24 dB slopes and
 MULTIDRIVE, two looping DAHDSR envelopes, two mod busses, DUO mode, glide, an arpeggiator and a 64-step sequencer, and
@@ -12,10 +12,10 @@ Unofficial: not made, endorsed or supported by any synthesizer maker.
 
 1. MPC OS **3.10.1 oder neuer**. Auf der MPC: **Preferences → Enhancements (Beta) → Enable Enhancements** und
    **External Plugin Support** einschalten.
-2. Den Ordner **`swtdr34mz - VST - KONSEQUENT 37`** (aus dem Download `KONSEQUENT37-MPC.zip`) auf einen USB-Stick,
+2. Den Ordner **`swtdr34mz - VST - KONSEQUENT 73`** (aus dem Download `KONSEQUENT73-MPC.zip`) auf einen USB-Stick,
    eine SD-Karte oder das interne Laufwerk der MPC kopieren, in einen Ordner namens **`VST2 Plugins`** ganz oben auf
    dem Laufwerk. Oder über den **OpenMPC Installer**.
-3. Die MPC neu starten. KONSEQUENT 37 steht dann im Plugin-Browser unter **External Plugins**.
+3. Die MPC neu starten. KONSEQUENT 73 steht dann im Plugin-Browser unter **External Plugins**.
 
 Die MPC XL, Live III (64 Bit) und die 32-Bit-Geräte (X, X SE, Live, Live II, One, One+, Key 61, Key 37) nehmen
 denselben Ordner; jedes Gerät lädt seine eigene Datei darin.

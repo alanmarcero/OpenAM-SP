@@ -1,4 +1,4 @@
-# KONSEQUENT 37
+# KONSEQUENT 73
 
 A mono bass synthesizer (two-note paraphonic when you want it) by **swtdr34mz**, analogue-modelled for warm, heavy
 basses: two oscillators with a continuous wave and an analog's slight wander, a sub oscillator, pink noise, a mixer that
@@ -7,16 +7,16 @@ two looping DAHDSR envelopes, two mod busses, DUO mode, glide, an arpeggiator, a
 (PLATE or CATHEDRAL, up to an endless HOLD).
 VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux, and the MPC.
 
-![KONSEQUENT 37](docs/panel.png)
+![KONSEQUENT 73](docs/panel.png)
 
 ## Download
 
-[Releases](https://github.com/swtdr34mz-afk/Konsequent-37/releases) → the newest → **KONSEQUENT37-<version>-Windows.zip**,
-**KONSEQUENT37-<version>-macOS.zip** or **KONSEQUENT37-<version>-Linux.tar.gz**.
+[Releases](https://github.com/swtdr34mz-afk/Konsequent-37/releases) → the newest → **KONSEQUENT73-<version>-Windows.zip**,
+**KONSEQUENT73-<version>-macOS.zip** or **KONSEQUENT73-<version>-Linux.tar.gz**.
 
 ## On the MPC
 
-KONSEQUENT 37 also runs on Akai MPC standalone hardware (MPC XL, Live III and the 32-bit MPCs), built with Akai's MPC
+KONSEQUENT 73 also runs on Akai MPC standalone hardware (MPC XL, Live III and the 32-bit MPCs), built with Akai's MPC
 Plugin SDK from the same engine: `mpc/` (its README: `mpc/plugin/README.md`). Six touch pages with large knobs:
 
 | OSC | FILTER | AMP |
@@ -27,19 +27,19 @@ Plugin SDK from the same engine: `mpc/` (its README: `mpc/plugin/README.md`). Si
 | **REVERB** (F6 again) | | |
 | ![REVERB](docs/mpc/7-reverb.png) | | |
 
-Download: the release's `KONSEQUENT37-<version>-mpc-sdk.zip`, its folder into `VST2 Plugins` on a drive of the MPC
+Download: the release's `KONSEQUENT73-<version>-mpc-sdk.zip`, its folder into `VST2 Plugins` on a drive of the MPC
 (MPC OS 3.10.1 or later, Preferences → Enhancements (Beta) → Enable Enhancements and External Plugin Support), or
 through the OpenMPC Installer.
 
 ## Installieren
 
-- **Windows:** Zip entpacken, den Ordner `KONSEQUENT 37.vst3` nach `C:\Program Files\Common Files\VST3\` kopieren,
+- **Windows:** Zip entpacken, den Ordner `KONSEQUENT 73.vst3` nach `C:\Program Files\Common Files\VST3\` kopieren,
   in der DAW die Plugins neu einlesen. Hersteller: swtdr34mz.
-- **Mac:** Zip entpacken. `KONSEQUENT 37.vst3` nach `~/Library/Audio/Plug-Ins/VST3/`, `KONSEQUENT 37.component`
+- **Mac:** Zip entpacken. `KONSEQUENT 73.vst3` nach `~/Library/Audio/Plug-Ins/VST3/`, `KONSEQUENT 73.component`
   nach `~/Library/Audio/Plug-Ins/Components/` (Logic, Ableton als AU). Beim ersten Start meldet macOS ggf., dass der
   Entwickler nicht verifiziert ist: Systemeinstellungen → Datenschutz & Sicherheit → *Trotzdem öffnen*.
-- **Linux:** `tar xzf KONSEQUENT37-Linux.tar.gz`; `KONSEQUENT 37.vst3` nach `~/.vst3/`, `KONSEQUENT 37.lv2` nach
-  `~/.lv2/` (Bitwig, Reaper, Ardour). `KONSEQUENT 37` ist die Standalone-App (JACK oder ALSA).
+- **Linux:** `tar xzf KONSEQUENT73-Linux.tar.gz`; `KONSEQUENT 73.vst3` nach `~/.vst3/`, `KONSEQUENT 73.lv2` nach
+  `~/.lv2/` (Bitwig, Reaper, Ardour). `KONSEQUENT 73` ist die Standalone-App (JACK oder ALSA).
 
 ## Bedienung
 
@@ -49,7 +49,7 @@ through the OpenMPC Installer.
 - **Drehschalter** (OCTAVE, SOURCE, PATTERN): ziehen oder Mausrad, eine Stufe pro Rast.
 - **Taster mit Wert** (RANGE, OSC, TYPE, DEST …): klicken weiter, Shift-Klick zurück.
 - **KNOB SHIFT** (zwischen den Hüllkurven): die vier Regler jeder Hüllkurve werden zu DELAY, HOLD, VEL AMT und
-  KB TRACK (die Beschriftung leuchtet orange).
+  KB TRACK (die Beschriftung leuchtet blau).
 - **DUO MODE:** OSC 2 spielt eine eigene Note. KB CTRL: HI = OSC 2 die obere Taste, LO = die untere, OFF = OSC 2
   bleibt als Drone stehen (FREQUENCY dann ±3 Oktaven).
 - **MOD 1 / MOD 2:** Quelle (TRI, SQR, SAW, RAMP, S+H oder EG/PGM), PITCH AMT (auf OSC 1, beide oder OSC 2),
@@ -59,12 +59,12 @@ through the OpenMPC Installer.
   ORDR / RND. **REC:** gespielte Tasten werden Schritte (bis 64), REST und TIE (unten im EDIT-Feld) fügen Pause und
   Bindung ein, CLEAR löscht. **SEQ** + ON spielt die Sequenz ab, eine Taste transponiert sie. Die Sequenz wird mit
   dem Projekt gespeichert.
-- **REVERB** (unten rechts): ON schaltet ihn ein, SPACE wählt PLATE oder CATHEDRAL. DECAY ganz rechts = HOLD (die
+- **REVERB** (unten, in der Mitte): ON schaltet ihn ein, SPACE wählt PLATE oder CATHEDRAL. DECAY ganz rechts = HOLD (die
   Fahne bleibt stehen), MODULATE lässt sie schweben, TONE macht sie dunkler oder heller, MIX ist der Anteil.
 - **Fenstergröße:** an der Ecke ziehen; sie wird mit dem Projekt gespeichert, ein neues Fenster öffnet in der zuletzt
   benutzten Größe.
 - **QUALITY** (oben rechts): ECO 1X, HIGH 2X (Standard), ULTRA 4X, MAX 8X, RENDER 8X – das Oversampling.
-- **SAVE** speichert den Sound unter einem Namen (`Dokumente/KONSEQUENT 37/Presets`, eine `.k37` je Sound).
+- **SAVE** speichert den Sound unter einem Namen (`Dokumente/KONSEQUENT 73/Presets`, eine `.k37` je Sound).
 
 ## The engine
 
@@ -74,7 +74,7 @@ through the OpenMPC Installer.
 
 Test it: `cd tests && mkdir -p out && cc -O2 -o demo demo.c ../dsp/*.c -lm && ./demo`
 
-Unofficial and independent: KONSEQUENT 37 is its own instrument, not made, endorsed or supported by any synthesizer
+Unofficial and independent: KONSEQUENT 73 is its own instrument, not made, endorsed or supported by any synthesizer
 maker.
 
 License: MPL-2.0.

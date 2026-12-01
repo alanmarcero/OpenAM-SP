@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
 /* The parameters: names, kinds and defaults (the INIT sound: OSC 1 saw at 8', the filter open, the amp EG an organ
  * gate), and their short names for the MPC's screen. Tables only; the functions are in params.c. */
 #include "konsequent.h"

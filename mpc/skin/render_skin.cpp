@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 37) */
-/* KONSEQUENT 37's MPC skin, drawn with the VST3's own art (src/Art.cpp: the brushed panel, the knurled knobs with
- * their aluminium caps; the panel's fonts, amber buttons and LEDs), large for a finger on the MPC's screen (Live III,
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
+/* KONSEQUENT 73's MPC skin, drawn with the VST3's own art (src/Art.cpp: the brushed panel, the knurled knobs with
+ * their aluminium caps; the panel's fonts, ice blue buttons and LEDs), large for a finger on the MPC's screen (Live III,
  * XL: 1280 x 628 for a plugin page). Six pages on the six function keys:
  *
  *   OSC     OSCILLATORS (1 and 2) and the MIXER
@@ -35,7 +35,7 @@ using juce::var;
 namespace {
 constexpr int TW = 1280, TH = 628;
 constexpr float PI = 3.14159265f;
-const Colour AMBER(0xffffa424), C_WHITE(0xffeeeeec), C_TEXT(0xffd7d8da), C_DIM(0xff9a9ca0), C_OLED(0xffffc46a);
+const Colour AMBER(0xff6cc8ff), C_WHITE(0xfff4f6f8), C_TEXT(0xffe0e2e6), C_DIM(0xff9a9ea6), C_OLED(0xffa9e2ff);   /* (AMBER: now the ice blue light; the name kept) */
 constexpr int KD = 88, KS = 76, KC = 150;   /* the knobs: normal, a rotary switch, the cutoff */
 
 /* ------------------------------------------------------------------ the MPC plugin's parameters --- */
@@ -174,15 +174,27 @@ void drawKnob(Graphics &g, const Ctl &c, float t, const String &value, int sel)
         g.drawText(c.minT, Rectangle<float>(cx - e - 24, cy + e + 2, 40, 15), juce::Justification::centredRight);
         g.drawText(c.maxT, Rectangle<float>(cx + e - 16, cy + e + 2, 44, 15), juce::Justification::centredLeft);
     }
-    auto img = ks_art::knob(d, (juce::uint32)(c.p * 7919 + (int)c.cx * 13 + (int)c.cy));
+    /* the cap's colour by the parameter's section, as on the VST3's panel */
+    int cap = 0;
+    if (c.p >= 0 && c.p < KS_NPARAM) {
+        int e = E(c.p);
+        if (e >= P_O1_OCT && e <= P_ON_FB) cap = 1;
+        else if (e >= P_CUTOFF && e <= P_KBTRACK) cap = 2;
+        else if ((e >= P_FEG && e < P_AEG + E_COUNT) || (e >= P_RV_ON && e <= P_RV_MIX)) cap = 3;
+        else if (e < P_FEG) cap = 4;
+    }
+    auto img = ks_art::knob(d, (juce::uint32)(c.p * 7919 + (int)c.cx * 13 + (int)c.cy), cap);
     float size = d + 26.0f;
     g.drawImage(img, Rectangle<float>(cx - size * 0.5f, cy - size * 0.5f + 2.0f, size, size), juce::RectanglePlacement::stretchToFit);
-    float R = d * 0.5f, rc = R * 0.62f, a = -0.75f * PI + 1.5f * PI * t;
-    float sx = std::sin(a), sy = -std::cos(a);
-    g.setColour(juce::Colours::black.withAlpha(0.7f));
-    g.drawLine(cx + sx * (rc + 2) + 0.8f, cy + sy * (rc + 2) + 1.0f, cx + sx * (R - 1.5f) + 0.8f, cy + sy * (R - 1.5f) + 1.0f, 3.6f);
-    g.setColour(Colour(0xfff7f7f5));
-    g.drawLine(cx + sx * (rc + 2), cy + sy * (rc + 2), cx + sx * (R - 1.5f), cy + sy * (R - 1.5f), 3.0f);
+    /* the pointer: on the knob's top, as seen at the knob's slight angle */
+    float R = d * 0.5f, a = -0.75f * PI + 1.5f * PI * t;
+    float ty = cy - ks_art::KNOB_TOP * R * ks_art::KNOB_SIN;
+    float sx = std::sin(a), sy = -std::cos(a) * ks_art::KNOB_COS;
+    float r0 = R * ks_art::KNOB_GRIP * 0.22f, r1 = R * ks_art::KNOB_GRIP * 0.8f;
+    g.setColour(juce::Colours::black.withAlpha(0.75f));
+    g.drawLine(cx + sx * r0, ty + sy * r0, cx + sx * r1, ty + sy * r1, 4.4f);
+    g.setColour(cap == 1 ? Colour(0xff1c1b19) : Colour(0xfff7f7f5));
+    g.drawLine(cx + sx * r0, ty + sy * r0 + 0.3f, cx + sx * r1, ty + sy * r1 + 0.3f, 3.0f);
     float ly = cy + ring * 0.5f + 8.0f;
     g.setColour(Colour(0xffe2e3e5));
     g.setFont(F().label(16.0f));
@@ -251,7 +263,7 @@ void drawLed(Graphics &g, const Ctl &c, int i, bool lit)
     }
 }
 
-/* a value in the display: amber, the display's font */
+/* a value in the display: ice blue, the display's font */
 void drawValue(Graphics &g, const Ctl &c, const String &v)
 {
     g.setFont(F().oled(c.r.getHeight() * 0.62f));
@@ -649,7 +661,7 @@ Image background(const Page &pg)
     float nw = juce::GlyphArrangement::getStringWidth(brand, "KONSEQUENT");
     g.setFont(brand);
     g.setColour(Colour(0xfff2f2f0)); g.drawText("KONSEQUENT", Rectangle<float>(18, 592, 300, 30), juce::Justification::centredLeft);
-    g.setColour(AMBER); g.drawText("37", Rectangle<float>(18 + nw + 8, 592, 60, 30), juce::Justification::centredLeft);
+    g.setColour(AMBER); g.drawText("73", Rectangle<float>(18 + nw + 8, 592, 60, 30), juce::Justification::centredLeft);
     g.setColour(Colour(0xffa9abae)); g.setFont(F().heading(15.0f));
     g.drawText(pg.name, Rectangle<float>(18 + nw + 70, 592, 300, 30), juce::Justification::centredLeft);
     auto tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
@@ -670,7 +682,6 @@ Image cut(const Image &bg, juce::Rectangle<int> r, std::function<void(Graphics &
     g.drawImageAt(bg, -r.getX(), -r.getY());
     g.addTransform(juce::AffineTransform::translation((float)-r.getX(), (float)-r.getY()));
     paint(g);
-    if (pageGrime.isValid()) g.drawImageAt(pageGrime, 0, 0);
     return out;
 }
 
@@ -706,17 +717,16 @@ int main(int argc, char **argv)
     int pn = 0;
     for (auto &pg : pages) {
         String tag = pg.name.toLowerCase();
-        Image bg = background(pg);                /* (clean: the controls are cut from it, the grime laid over each) */
+        Image bg = background(pg);                /* (the dust and smudges on the panel itself, under every control) */
         pageGrime = ks_art::grime(TW, TH, 1.0f, 0x37u + (juce::uint32)pg.key * 977u + (juce::uint32)pg.sub * 31u);
-        Image bgg = bg.createCopy();
-        { Graphics gg(bgg); gg.drawImageAt(pageGrime, 0, 0); }
+        { Graphics gg(bg); gg.drawImageAt(pageGrime, 0, 0); }
+        Image bgg = bg;
         for (auto &c : pg.ctls)               /* (the sequencer's pages: the background with that page's steps) */
             if (c.kind == Ctl::IMAGE && c.p <= -2) {
                 Graphics g(c.pic);
                 g.drawImageAt(bg, -(int)c.r.getX(), -(int)c.r.getY());
                 g.addTransform(juce::AffineTransform::translation(-c.r.getX(), -c.r.getY()));
                 if (pageArt) pageArt(g, -2 - c.p);
-                g.drawImageAt(pageGrime, 0, 0);
                 c.p = -1;
             }
         if (preview) {                   /* the page as the MPC shows it: the INIT sound, the first display page */
@@ -733,7 +743,6 @@ int main(int argc, char **argv)
                 else if (c.kind == Ctl::BUTTON) paintCtl(g, c, v, -1, c.litAlways || (!c.litNever && c.mode == Ctl::TOGGLE && v > 0.5f));
                 else paintCtl(g, c, v);
             }
-            g.drawImageAt(pageGrime, 0, 0);
             writePng(bg, dir.getChildFile(String(++pn) + "-" + pg.name + ".png"));
             continue;
         }

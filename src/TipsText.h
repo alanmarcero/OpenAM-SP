@@ -1,4 +1,4 @@
-/* the tooltips' words, from the KONSEQUENT 37 manual (swtdr34mz-afk.github.io/manuals/konsequent-37/).
+/* the tooltips' words, from the KONSEQUENT 73 manual (swtdr34mz-afk.github.io/manuals/konsequent-37/).
    Made by the manual tools: edit the manual's words there, not here. */
 #pragma once
 #include "SwtdHelp.h"
