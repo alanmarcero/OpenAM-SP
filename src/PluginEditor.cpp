@@ -766,6 +766,7 @@ KsEditor::KsEditor(KsProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setSize((int)std::lround(ks_ui::Panel::W * s), (int)std::lround(ks_ui::Panel::H * s));
     addAndMakeVisible(help);
     help.place(0.55f, 0.035f, 0.013f);
+    swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
