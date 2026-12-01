@@ -11,6 +11,17 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
+    inputs:
+      mac_runner:
+        description: the Mac to build on
+        default: macos-15-intel
+      only_mac:
+        description: build the Mac alone (the fallback)
+        type: boolean
+        default: false
+      release_tag:
+        description: put the downloads into this release (e.g. v1.0.0)
+        default: ''
   release:
     types: [published]
 
@@ -24,10 +35,29 @@ env:
 
 # a pull request's older runs stop when a newer one starts
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ inputs.only_mac && '-mac' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # what to build: the Mac on a release, a manual run or a PR labelled 'mac'; its runner chosen at run time (the fallback)
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+      mac: ${{ steps.m.outputs.mac }}
+    steps:
+      - id: m
+        shell: bash
+        env:
+          MAC_RUNNER: ${{ inputs.mac_runner || 'macos-15-intel' }}
+          ONLY_MAC: ${{ inputs.only_mac && 'true' || 'false' }}
+          WANT_MAC: ${{ (github.event_name == 'release' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || contains(github.event.pull_request.labels.*.name, 'mac')) && 'true' || 'false' }}
+        run: |
+          if [ "$ONLY_MAC" = true ]; then m="[{\"os\": \"$MAC_RUNNER\", \"name\": \"macOS\"}]"
+          elif [ "$WANT_MAC" = true ]; then m="[{\"os\": \"windows-latest\", \"name\": \"Windows\"},{\"os\": \"$MAC_RUNNER\", \"name\": \"macOS\"},{\"os\": \"ubuntu-22.04\", \"name\": \"Linux\"}]"
+          else m='[{"os": "windows-latest", "name": "Windows"}, {"os": "ubuntu-22.04", "name": "Linux"}]'; fi
+          echo "matrix=$m" >> "$GITHUB_OUTPUT"; echo "mac=$WANT_MAC" >> "$GITHUB_OUTPUT"; echo "$m"
+
   # the engine's tests (tests/demo.c): every factory sound, the sequencer, the slopes, the CPU; demo sounds as WAVs
   tests:
     runs-on: ubuntu-latest
@@ -140,10 +170,11 @@ jobs:
           files: dist/*.zip
 
   build:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((github.event_name == 'release' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || contains(github.event.pull_request.labels.*.name, 'mac')) && '[{"os":"windows-latest","name":"Windows"},{"os":"macos-15-intel","name":"macOS"},{"os":"ubuntu-22.04","name":"Linux"}]' || '[{"os":"windows-latest","name":"Windows"},{"os":"ubuntu-22.04","name":"Linux"}]') }}
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -254,10 +285,32 @@ jobs:
             KONSEQUENT73-*.pkg
 
       - name: release
-        if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'release' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: (startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'release' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
           files: |
             KONSEQUENT73-*.zip
             KONSEQUENT73-*.tar.gz
             KONSEQUENT73-*.pkg
+
+  # a release whose Mac build never got a Mac (GitHub's Macs of that kind all busy): the Mac again, on the other kind
+  mac-fallback:
+    needs: [plan, build]
+    if: ${{ always() && needs.plan.outputs.mac == 'true' && !inputs.only_mac && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || inputs.release_tag != '') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          r=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" --jq '[.jobs[] | select(.name | test("macOS")) | .conclusion] | first // ""')
+          echo "the Mac build: ${r:-none}"
+          [ "$r" = success ] && exit 0
+          gh workflow run build.yml -R "$GITHUB_REPOSITORY" --ref "$BRANCH" -f mac_runner=macos-15 -f only_mac=true -f release_tag="$TAG"
+          echo "the Mac again on macos-15, into $TAG"
