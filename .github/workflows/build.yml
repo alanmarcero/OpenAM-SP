@@ -70,7 +70,7 @@ jobs:
           build-tests/sysex_test presets/Alan-M_Moog_Phatty_Rev1.syx
           build-tests/engine_tests presets/Alan-M_Moog_Phatty_Rev1.syx
 
-  # the host check and the panel as pictures (tools/snapshot.cpp), without a DAW
+  # the host check and the panel as pictures (tools/snapshot.cpp), and the compare tool's self-test, without a DAW
   host-check:
     runs-on: ubuntu-latest
     steps:
@@ -79,8 +79,9 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS
       - name: build
         run: |
-          cmake -B build-shot -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENAMSP_SNAPSHOT=ON -DOPENAMSP_FORMATS=VST3
-          cmake --build build-shot --target OpenAmSpShot
+          cmake -B build-shot -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENAMSP_FORMATS=VST3 \
+            -DOPENAMSP_SNAPSHOT=ON -DOPENAMSP_COMPARE=ON
+          cmake --build build-shot --target OpenAmSpShot OpenAmSpCompare
       - name: check and render
         run: |
           mkdir -p shots
@@ -91,6 +92,10 @@ jobs:
         with:
           name: OpenAMSP-panel
           path: shots/*.png
+      - name: compare tool self-test
+        run: |
+          c=build-shot/OpenAmSpCompare_artefacts/Release/OpenAmSpCompare
+          xvfb-run -a $c --self-test docs/hardware/calibration.mid
 
   build:
     needs: plan

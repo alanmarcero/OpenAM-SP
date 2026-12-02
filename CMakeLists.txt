@@ -103,3 +103,15 @@ if(OPENAMSP_SNAPSHOT)
         JucePlugin_Build_Standalone=0 JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(OpenAmSpShot PRIVATE OpenAMSPData juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()
+
+# The calibration recording compared with the plugin's render (tools/compare.cpp): -DOPENAMSP_COMPARE=ON
+option(OPENAMSP_COMPARE "build OpenAmSpCompare" OFF)
+if(OPENAMSP_COMPARE)
+    juce_add_console_app(OpenAmSpCompare PRODUCT_NAME "OpenAmSpCompare")
+    target_sources(OpenAmSpCompare PRIVATE tools/compare.cpp ${OPENAMSP_SOURCES})
+    target_include_directories(OpenAmSpCompare PRIVATE dsp src)
+    target_compile_definitions(OpenAmSpCompare PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
+        JucePlugin_Build_Standalone=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(OpenAmSpCompare PRIVATE OpenAMSPData juce::juce_audio_utils juce::juce_dsp
+        juce::juce_recommended_config_flags)
+endif()
