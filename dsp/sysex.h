@@ -67,7 +67,9 @@ extern const sp_field_t SP_FIELDS[SP_NFIELD];
 int sp_get(const sp_preset_t *p, int field);
 void sp_set(sp_preset_t *p, int field, int value);
 void sp_name(const sp_preset_t *p, char out[SP_NAME_LEN + 1]);
-// Characters outside the unit's alphabet become spaces.
+// The characters a name can hold, in stored order.
+extern const char SP_ALPHABET[];
+// Characters outside SP_ALPHABET become spaces.
 void sp_set_name(sp_preset_t *p, const char *name);
 
 #ifdef __cplusplus

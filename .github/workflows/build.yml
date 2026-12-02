@@ -86,8 +86,11 @@ jobs:
         run: |
           mkdir -p shots
           s=build-shot/OpenAmSpShot_artefacts/Release/OpenAmSpShot
-          xvfb-run -a $s shots/panel.png 1
-          xvfb-run -a $s shots/window075.png 0.75
+          xvfb-run -a $s shots/panel.png 1 1
+          xvfb-run -a $s shots/lit.png 1 1 lit
+          xvfb-run -a $s shots/window075.png 0.75 1
+          xvfb-run -a $s shots/lit2x.png 2 1 lit
+          xvfb-run -a $s shots/edit.png 1 1 edit
       - uses: actions/upload-artifact@v4
         with:
           name: OpenAMSP-panel

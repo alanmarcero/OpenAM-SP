@@ -63,12 +63,15 @@ juce_add_plugin(OpenAMSP
 
 juce_add_binary_data(OpenAMSPData SOURCES
     fonts/FiraSans-SemiBold.ttf
-    fonts/FiraSans-Bold.ttf
-    fonts/AnonymousPro-Bold.ttf
+    fonts/Jost-Medium.ttf
+    fonts/Jost-SemiBold.ttf
+    fonts/Jost-Bold.ttf
     presets/Alan-M_Moog_Phatty_Rev1.syx)
 
 set(OPENAMSP_SOURCES
     src/PluginProcessor.cpp
+    src/PluginEditor.cpp
+    src/ui/Look.cpp
     dsp/Engine.cpp
     dsp/Params.cpp
     dsp/sysex.c)

@@ -1,12 +1,17 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (FAKE5), OpenAM-SP changes Alan Marcero */
-// The plugin driven as a host drives it, then a picture of the editor (a PNG) without a window.
-//   OpenAmSpShot out.png [scale] [program]
+// The plugin driven as a host drives it, then the editor: PREV and NEXT go round, every control is dragged or
+// clicked on both pages, and a picture of it (a PNG) is written without a window.
+//   OpenAmSpShot out.png [scale] [program] [lit] [edit]
 // scale: the editor is W x H times scale (0.75: the default window). The picture is 1:1.
+// lit: the arp latched, a parameter selected in each section, toggles on, the LFO's LEDs full, a touched control on
+// the LCD. edit: the EDIT page.
 // The tool puts back the user's files that it changes: the window size, Patches/HOSTCHECK.syx and a new
 // Documents/OpenAM-SP folder.
+#include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "WindowSize.h"
+#include <map>
 
 using namespace sp;
 
@@ -42,6 +47,8 @@ int main(int argc, char **argv)
     int prog = 0;
     if (argc > 3)
         prog = std::atoi(argv[3]);
+    const juce::StringArray words(argv + std::min(argc, 4), std::max(0, argc - 4));
+    const bool lit = words.contains("lit"), editPage = words.contains("edit");
     SpProcessor proc;
     proc.setCurrentProgram(prog);
     proc.uiScale = 1.0f;
@@ -137,6 +144,124 @@ int main(int argc, char **argv)
     proc.setCurrentProgram(prog);
 
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
+    ed->setSize((int)std::lround(SpPanel::W * scale), (int)std::lround(SpPanel::H * scale));
+    auto *panel = &dynamic_cast<SpPanel &>(*ed->getChildComponent(0));
+    {
+        const int last = proc.programCount() - 1;
+        proc.setCurrentProgram(0);
+        panel->stepPreset(-1);
+        check(proc.getCurrentProgram() == last, "PREV from 00 goes round to the last preset");
+        panel->stepPreset(1);
+        check(proc.getCurrentProgram() == 0, "NEXT from the last preset comes back to 00");
+    }
+    {
+        // Every control with an ID, on both pages: "knob:<param>" dragged, "key:<param>" clicked, each must move its
+        // parameter; "select:<section>:<param>" clicked, then its section's knob ("section:<section>") dragged must
+        // move that parameter.
+        std::vector<juce::Component *> controls;
+        for (auto *c : panel->getChildren()) {
+            controls.push_back(c);
+            for (auto *k : c->getChildren())
+                controls.push_back(k);
+        }
+        const auto params = proc.getParameters();
+        auto values = [&params] {
+            std::vector<float> v;
+            for (auto *q : params)
+                v.push_back(q->getValue());
+            return v;
+        };
+        auto changed = [&params](const std::vector<float> &before) {
+            juce::StringArray ids;
+            for (int i = 0; i < params.size(); i++)
+                if (params[i]->getValue() != before[(size_t)i])
+                    ids.add(dynamic_cast<juce::RangedAudioParameter *>(params[i])->paramID);
+            return ids;
+        };
+        const auto saved = values();
+        const int savedSelection[4] = {panel->selected[0], panel->selected[1], panel->selected[2], panel->selected[3]};
+        auto src = juce::Desktop::getInstance().getMainMouseSource();
+        const auto left = juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier);
+        auto drive = [&](juce::Component *k, bool drag) {
+            const auto mid = k->getLocalBounds().getCentre().toFloat();
+            const auto t = juce::Time::getCurrentTime();
+            auto at = [&](float dy, bool dragged) {
+                return juce::MouseEvent(src, mid.translated(0.0f, dy), left, 0.0f, 0, 0, 0, 0, k, k, t, mid, t, 1, dragged);
+            };
+            const auto before = values();
+            k->mouseDown(at(0.0f, false));
+            if (drag) {
+                k->mouseDrag(at(-60.0f, true));
+                if (changed(before).isEmpty())       // a knob already at the top goes down instead
+                    k->mouseDrag(at(60.0f, true));
+            }
+            k->mouseUp(at(0.0f, false));
+            return changed(before);
+        };
+        struct Tally {
+            int n = 0, moved = 0;
+        };
+        std::map<juce::String, Tally> tally;         // by kind
+        juce::StringArray reached;
+        for (auto *c : controls) {
+            const juce::String id = c->getComponentID(), kind = id.upToFirstOccurrenceOf(":", false, false);
+            const juce::String param = id.fromLastOccurrenceOf(":", false, false);
+            if (kind != "knob" && kind != "key" && kind != "select")
+                continue;
+            juce::Component *moving = c;
+            if (kind == "select") {
+                drive(c, false);
+                const juce::String section = id.fromFirstOccurrenceOf(":", false, false).upToFirstOccurrenceOf(":", false, false);
+                moving = c->getParentComponent()->findChildWithID("section:" + section);
+            }
+            const bool moved = moving != nullptr && drive(moving, kind != "key").contains(param);
+            tally[kind].n++;
+            tally[kind].moved += moved ? 1 : 0;
+            if (moved)
+                reached.addIfNotAlreadyThere(param);
+        }
+        std::printf("  %d knobs dragged: %d moved their parameter\n", tally["knob"].n, tally["knob"].moved);
+        std::printf("  %d keys clicked: %d changed their parameter\n", tally["key"].n, tally["key"].moved);
+        std::printf("  %d FRONT section buttons clicked: %d put their parameter on the section's knob\n", tally["select"].n,
+                    tally["select"].moved);
+        check(tally["knob"].n == 51 && tally["knob"].moved == 51, "every knob moves its parameter (2 on FRONT, 49 on EDIT)");
+        check(tally["key"].n == 22 && tally["key"].moved == 22, "every switch key changes its parameter (9 on FRONT, 13 on EDIT)");
+        check(tally["select"].n == 21 && tally["select"].moved == 21, "every FRONT section button puts its parameter on its section's knob");
+        int missing = 0;
+        for (auto *q : params) {
+            const juce::String id = dynamic_cast<juce::RangedAudioParameter *>(q)->paramID;
+            if (reached.contains(id))
+                continue;
+            std::printf("  no control moves %s\n", id.toRawUTF8());
+            missing++;
+        }
+        std::printf("  %d of %d parameters have a control that moves them\n", params.size() - missing, params.size());
+        check(missing == 0 && params.size() == NPARAM + 1, "every parameter and the volume has a control");
+        for (int i = 0; i < params.size(); i++)
+            params[i]->setValueNotifyingHost(saved[(size_t)i]);
+        std::copy(savedSelection, savedSelection + 4, panel->selected);
+    }
+    proc.setCurrentProgram(prog);
+    panel->message({});                              // the LCD shows the preset, not the last control driven
+    if (editPage)
+        panel->showPage(SpPanel::EDIT);
+    if (lit) {
+        panel->poll();
+        ed->createComponentSnapshot(ed->getLocalBounds());   // the slow art first: a touched control leaves the LCD soon
+        proc.setValue(P_ARP_ON, 1);
+        proc.setValue(P_ARP_LATCH, 1);
+        proc.setValue(P_OSC2_OCT, OCT_2);
+        proc.setValue(P_GLIDE_ON, 1);
+        proc.setValue(P_SYNC, 1);
+        proc.setValue(P_OCTAVE, 1);
+        const int sections[4] = {P_MOD_AMOUNT, P_OSC2_FREQ, P_CUTOFF, P_VOL_R};
+        std::copy(sections, sections + 4, panel->selected);
+        proc.lfoNow = 1.0f;                          // the LFO's top; no block runs after this
+        proc.filterEgNow = 0.7f;
+        proc.volumeEgNow = 0.45f;
+        panel->touch(P_CUTOFF);
+    }
+    panel->poll();
     auto img = ed->createComponentSnapshot(ed->getLocalBounds());
     juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
     f.deleteFile();
@@ -144,12 +269,12 @@ int main(int argc, char **argv)
         juce::FileOutputStream os(f);
         juce::PNGImageFormat().writeImageToStream(img, os);
     }
-    std::printf("wrote %s (%d x %d, scale %.2f)\n", f.getFullPathName().toRawUTF8(), img.getWidth(), img.getHeight(), scale);
+    std::printf("wrote %s (%d x %d, scale %.2f%s%s)\n", f.getFullPathName().toRawUTF8(), img.getWidth(), img.getHeight(), scale,
+                lit ? ", lit" : "", editPage ? ", EDIT" : "");
     ed.reset();
+    sizeFile.deleteFile();
     if (sizeSaved)
         sizeFile.replaceWithText(savedSize);
-    else
-        sizeFile.deleteFile();
     std::printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails ? 1 : 0;
 }

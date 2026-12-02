@@ -10,7 +10,7 @@ _Static_assert(sizeof(sp_preset_t) == SP_PRESET_SIZE, "a preset is 113 packed by
 #define PAYLOAD(blocks) (3 * ((2 + SP_PRESET_SIZE * (blocks)) / 2) + 2)
 enum { SINGLE_PAYLOAD = PAYLOAD(1), BANK_PAYLOAD = PAYLOAD(SP_BANK_BLOCKS), MAX_BYTES = 2 + SP_PRESET_SIZE * SP_BANK_BLOCKS };
 
-static const char ALPHABET[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz!#$%&()*?@";
+const char SP_ALPHABET[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyz!#$%&()*?@";
 
 #define KNOB(n, b) { n, b, 7, 0, b + 1, 7, 4, 1, 4095 }
 #define BITS(n, b, h, l, max) { n, b, h, l, 0, 0, 0, 0, max }
@@ -199,7 +199,7 @@ void sp_name(const sp_preset_t *p, char out[SP_NAME_LEN + 1])
 {
     for (int i = 0; i < SP_NAME_LEN; i++) {
         const int c = p->b[1 + i] & 0x7F;
-        out[i] = c < (int)sizeof ALPHABET - 1 ? ALPHABET[c] : '?';
+        out[i] = c < (int)sizeof SP_ALPHABET - 1 ? SP_ALPHABET[c] : '?';
     }
     out[SP_NAME_LEN] = 0;
 }
@@ -208,7 +208,7 @@ void sp_set_name(sp_preset_t *p, const char *name)
 {
     const size_t len = strlen(name);
     for (int i = 0; i < SP_NAME_LEN; i++) {
-        const char *at = (size_t)i < len && name[i] ? strchr(ALPHABET, name[i]) : NULL;
-        p->b[1 + i] = (uint8_t)((p->b[1 + i] & 0x80) | (at ? at - ALPHABET : 0));
+        const char *at = (size_t)i < len && name[i] ? strchr(SP_ALPHABET, name[i]) : NULL;
+        p->b[1 + i] = (uint8_t)((p->b[1 + i] & 0x80) | (at ? at - SP_ALPHABET : 0));
     }
 }

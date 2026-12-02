@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73, FAKE5), OpenAM-SP changes Alan Marcero */
 #include "PluginProcessor.h"
 #include "BinaryData.h"
+#include "PluginEditor.h"
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include <climits>
@@ -309,8 +310,11 @@ void SpProcessor::reopenPorts()
     if (midiIn != nullptr || midiOut != nullptr)
         return;
     juce::PropertiesFile settings(settingsOptions());
+    const juce::String in = settings.getValue("midiIn"), out = settings.getValue("midiOut");
+    if (in.isEmpty() && out.isEmpty())
+        return;
     juce::String error;
-    openPorts(settings.getValue("midiIn"), settings.getValue("midiOut"), error);
+    openPorts(in, out, error);
 }
 
 void SpProcessor::closePorts()
@@ -638,6 +642,6 @@ void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
     applyProgram(p, false);
 }
 
-juce::AudioProcessorEditor *SpProcessor::createEditor() { return new juce::GenericAudioProcessorEditor(*this); }
+juce::AudioProcessorEditor *SpProcessor::createEditor() { return new SpEditor(*this); }
 
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new SpProcessor(); }
