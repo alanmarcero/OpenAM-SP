@@ -4,6 +4,9 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.2.1
+- Factory presets: tune off-frequency presets in `Alan-M_Moog_Phatty_Rev1.syx` so every preset plays exact concert pitch (or exact fifth). Fixed `39 BA RunwayGldr` (+6.58 st -> +7.00 st), centered dominant/solo OSC 2 presets (`41 BA Timecp1983` and 6 solo-OSC 2 presets), and tightened heavy two-oscillator detuning on 31 presets to within ~6 cents while keeping `CALIBRATION` and all hard-sync presets untouched.
+
 ## 0.2.0
 - Variable unison (2 to 24 voices) with OFF, MONO and POLY modes, live unison voice count updates, detune (0 to 50 cents half-spread), alternating constant-power stereo pan spread (0 to 100%), RMS gain compensation and whole-note group stealing over a 96-voice pool.
 - Per-voice 12 dB/oct Butterworth high-pass filter (20 Hz to 4 kHz, bypassed at 0) as a vertical slider in the EDIT page's FILTER section; resets to 0 on preset load and MIDI program change while restoring saved DAW project state.
