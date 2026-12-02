@@ -3,9 +3,7 @@
 A monosynth in the spirit of the Moog Slim Phatty. It plays the presets of a real unit and reads and writes the
 unit's own SysEx dumps.
 
-Unofficial: not made, endorsed or supported by Moog Music. Built on
-[KONSEQUENT 73](https://github.com/swtdr34mz-afk/Konsequent-37) by swtdr34mz (its oscillators, ladder filter,
-oversampling and build pipeline).
+Unofficial: not made, endorsed or supported by Moog Music.
 
 ![OpenAM-SP editor](docs/screenshots/preview.png)
 
