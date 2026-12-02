@@ -58,22 +58,17 @@ jobs:
           else m='[{"os": "windows-latest", "name": "Windows"}, {"os": "ubuntu-22.04", "name": "Linux"}]'; fi
           echo "matrix=$m" >> "$GITHUB_OUTPUT"; echo "mac=$WANT_MAC" >> "$GITHUB_OUTPUT"; echo "$m"
 
-  # the engine's tests (tests/demo.c): every factory sound, the sequencer, the slopes, the CPU; demo sounds as WAVs
+  # the SysEx codec's and the engine's tests (tests/CMakeLists.txt), without JUCE
   tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: build and run
         run: |
-          cd tests && mkdir -p out
-          cc -O2 -Wall -o demo demo.c ../dsp/konsequent.c ../dsp/params.c ../dsp/params_data.c ../dsp/presets.c ../dsp/fx.c -lm
-          ./demo
-          cc -std=c11 -O2 -Wall -o sysex_test sysex_test.c ../dsp/sysex.c
-          ./sysex_test ../presets/Alan-M_Moog_Phatty_Rev1.syx
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OpenAMSP-demo-sounds
-          path: tests/out/*.wav
+          cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-tests --parallel 4
+          build-tests/sysex_test presets/Alan-M_Moog_Phatty_Rev1.syx
+          build-tests/engine_tests presets/Alan-M_Moog_Phatty_Rev1.syx
 
   # the panel as pictures (tools/render): the look, checked without a DAW
   panel:
