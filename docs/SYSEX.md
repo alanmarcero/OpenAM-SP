@@ -68,6 +68,11 @@ The header is everything before the payload.
 
 A bank holds 101 blocks: presets 1 to 100 and the unit's CALIBRATION block (its name is "CALIBRATION").
 
+The CALIBRATION block is the CA preset that the manual's Appendix C lists, as the unit stores it. It matches every
+value in that table except WAVE: the table says 2048, and the block stores 2880 for both oscillators. The CA preset
+is a square wave, and a user's CC chart puts the square at CC 89 of 127 (about 2870). So the engine uses 2880 for
+the square. `tests/sysex_test.c` checks the table's other 33 values.
+
 The codec refuses a dump whose groups have bits set that the unit always leaves at zero.
 Such a dump would not come out byte for byte when written again.
 

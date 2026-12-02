@@ -46,6 +46,25 @@ static void test_bank_contents(void)
     CHECK(strcmp(name, "CALIBRATION  ") == 0, "block 101 is the CALIBRATION block: '%s'", name);
 }
 
+// The unit wrote the CALIBRATION block, so the manual's table of the CA preset (Appendix C) tests the field map.
+// The table's WAVE 2048 is left out; the block stores 2880.
+static void test_calibration_block(void)
+{
+    static const struct { int field, value; } CA[] = {
+        {SP_MOD_RATE, 0}, {SP_MOD_AMOUNT, 0}, {SP_MOD_SRC, 1}, {SP_MOD_DST, 2}, {SP_OSC1_OCT, 0},
+        {SP_OSC1_LEVEL, 4095}, {SP_GLIDE_RATE, 1726}, {SP_SYNC, 0}, {SP_OSC2_OCT, 0}, {SP_OSC2_FREQ, 2048},
+        {SP_OSC2_LEVEL, 0}, {SP_CUTOFF, 4095}, {SP_RESONANCE, 0}, {SP_KB_AMOUNT, 2701}, {SP_EG_AMOUNT, 2048},
+        {SP_OVERLOAD, 0}, {SP_FLT_A, 0}, {SP_FLT_D, 0}, {SP_FLT_S, 2048}, {SP_FLT_R, 0}, {SP_VOL_A, 0},
+        {SP_VOL_D, 0}, {SP_VOL_S, 4095}, {SP_VOL_R, 0}, {SP_POLES, 3}, {SP_EG_RELEASE, 1}, {SP_LEGATO, 0},
+        {SP_FLT_SENS, 8}, {SP_MOD_SRC5, 0}, {SP_MOD_SRC6, 0}, {SP_PB_UP, 1}, {SP_PB_DOWN, 1}, {SP_MOD_DST2, 0},
+    };
+    const sp_preset_t *ca = &bank.preset[SP_BANK_PRESETS];
+    for (size_t i = 0; i < sizeof CA / sizeof CA[0]; i++)
+        CHECK(sp_get(ca, CA[i].field) == CA[i].value, "the CA preset's %s is %d; the manual says %d",
+              SP_FIELDS[CA[i].field].name, sp_get(ca, CA[i].field), CA[i].value);
+    CHECK(sp_get(ca, SP_OSC1_WAVE) == 2880 && sp_get(ca, SP_OSC2_WAVE) == 2880, "the CA preset's square wave");
+}
+
 static void test_single_and_panel(void)
 {
     uint8_t model, version[2];
@@ -139,6 +158,7 @@ int main(int argc, char **argv)
 
     test_bank_round_trip(len);
     test_bank_contents();
+    test_calibration_block();
     test_single_and_panel();
     test_reduced_bank();
     test_requests();
