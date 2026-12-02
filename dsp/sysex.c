@@ -104,7 +104,7 @@ int sp_parse(const uint8_t *msg, size_t len, sp_dump_t *out)
     out->blocks = blocks;
     out->header_len = (int)header;
     memcpy(out->header, msg, header);
-    memcpy(out->preset, in + 2, (size_t)SP_PRESET_SIZE * blocks);
+    memcpy(out->preset, in + 2, (size_t)SP_PRESET_SIZE * (size_t)blocks);
     return kind;
 }
 
@@ -118,7 +118,7 @@ size_t sp_write(const sp_dump_t *d, uint8_t *out, size_t cap)
     const int n = 2 + SP_PRESET_SIZE * d->blocks;
     in[0] = 0;
     in[1] = 1;
-    memcpy(in + 2, d->preset, (size_t)SP_PRESET_SIZE * d->blocks);
+    memcpy(in + 2, d->preset, (size_t)SP_PRESET_SIZE * (size_t)d->blocks);
     uint8_t *s = out + d->header_len;
     for (int i = 0; i + 1 < n; i += 2, s += 3) {
         s[0] = in[i] >> 4;

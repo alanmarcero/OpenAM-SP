@@ -159,11 +159,11 @@ void paramText(int p, int v, char *out, int n)
 }
 
 // The manual gives each range's ends. The curves are estimates until recordings calibrate them (docs/hardware/).
-float lfoHz(int v) { return 0.2f * std::pow(2500.0f, v / 4095.0f); }          // 0.2 to 500 Hz, 6 Hz at 11 o'clock
-float cutoffHz(int v) { return 20.0f * std::pow(800.0f, v / 4095.0f); }       // 20 Hz to 16 kHz
-float egSeconds(int v) { return 0.001f * std::pow(10000.0f, v / 4095.0f); }   // 1 ms to 10 s
-float glideSeconds(int v) { return 0.0005f * std::pow(2000.0f, v / 4095.0f); } // the lag's time constant; ~5 s over 9 octaves at the top
-float osc2Semitones(int v) { return (v / 4095.0f * 2.0f - 1.0f) * 7.0f; }       // exactly -7 to +7 (the unit calibrates its ends)
+float lfoHz(int v) { return 0.2f * std::pow(2500.0f, (float)v / 4095.0f); }          // 0.2 to 500 Hz, 6 Hz at 11 o'clock
+float cutoffHz(int v) { return 20.0f * std::pow(800.0f, (float)v / 4095.0f); }       // 20 Hz to 16 kHz
+float egSeconds(int v) { return 0.001f * std::pow(10000.0f, (float)v / 4095.0f); }   // 1 ms to 10 s
+float glideSeconds(int v) { return 0.0005f * std::pow(2000.0f, (float)v / 4095.0f); } // the lag's time constant; ~5 s over 9 octaves at the top
+float osc2Semitones(int v) { return ((float)v / 4095.0f * 2.0f - 1.0f) * 7.0f; }       // exactly -7 to +7 (the unit calibrates its ends)
 
 static void hzText(float hz, char *out, int n)
 {
@@ -197,14 +197,14 @@ void paramUnits(int p, int v, char *out, int n)
         return;
     case P_GLIDE_RATE: secondsText(glideSeconds(v), out, n); return;
     case P_OSC2_FREQ: std::snprintf(out, (size_t)n, "%+.2f ST", osc2Semitones(v)); return;
-    case P_EG_AMOUNT: std::snprintf(out, (size_t)n, "%+.0f%%", (v - 2048) / 20.47f); return;
+    case P_EG_AMOUNT: std::snprintf(out, (size_t)n, "%+.0f%%", (float)(v - 2048) / 20.47f); return;
     default: break;
     }
     if (PARAMS[p].kind != K_NUM || PARAMS[p].hi != 4095) {
         out[0] = 0;
         return;
     }
-    std::snprintf(out, (size_t)n, "%.0f%%", v / 40.95f);
+    std::snprintf(out, (size_t)n, "%.0f%%", (float)v / 40.95f);
 }
 
 int programValue(const Program &p, int param)
