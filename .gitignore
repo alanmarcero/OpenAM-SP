@@ -1,8 +1,5 @@
-tests/out/
-tests/demo
 tests/sysex_test
 *.o
 build/
-build-render/
 build-tests/
 *.pkg

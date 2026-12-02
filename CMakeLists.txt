@@ -65,16 +65,15 @@ juce_add_binary_data(OpenAMSPData SOURCES
     fonts/FiraSans-SemiBold.ttf
     fonts/FiraSans-Bold.ttf
     fonts/AnonymousPro-Bold.ttf
-    res/swtdr34mz-tag.png)
+    presets/Alan-M_Moog_Phatty_Rev1.syx)
 
-target_sources(OpenAMSP PRIVATE
+set(OPENAMSP_SOURCES
     src/PluginProcessor.cpp
-    src/PluginEditor.cpp
-    src/Art.cpp
-    dsp/konsequent.c
-    dsp/params.c
-    dsp/params_data.c
-    dsp/presets.c dsp/fx.c)
+    dsp/Engine.cpp
+    dsp/Params.cpp
+    dsp/sysex.c)
+
+target_sources(OpenAMSP PRIVATE ${OPENAMSP_SOURCES})
 
 target_include_directories(OpenAMSP PRIVATE dsp src)
 
@@ -93,3 +92,14 @@ target_link_libraries(OpenAMSP
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# The host check and a picture of the editor, without a window (tools/snapshot.cpp): -DOPENAMSP_SNAPSHOT=ON
+option(OPENAMSP_SNAPSHOT "build OpenAmSpShot" OFF)
+if(OPENAMSP_SNAPSHOT)
+    juce_add_console_app(OpenAmSpShot PRODUCT_NAME "OpenAmSpShot")
+    target_sources(OpenAmSpShot PRIVATE tools/snapshot.cpp ${OPENAMSP_SOURCES})
+    target_include_directories(OpenAmSpShot PRIVATE dsp src)
+    target_compile_definitions(OpenAmSpShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
+        JucePlugin_Build_Standalone=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(OpenAmSpShot PRIVATE OpenAMSPData juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()

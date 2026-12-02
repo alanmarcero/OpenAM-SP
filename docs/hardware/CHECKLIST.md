@@ -29,6 +29,23 @@ This checks that the unit accepts OpenAM-SP's files and shows what the unit does
 4. Then SEND CUR PANEL. Save it as `init-panel.syx`.
 5. Does the unit play a plain sawtooth with the filter open? Write down yes or no.
 
+WRITE also adds the preset to `Documents/OpenAM-SP/Banks/OpenAM-SP bank.syx`. That bank starts from the last bank
+OpenAM-SP received, else from the backup, and it carries that bank's CALIBRATION block. To test the bank file
+without old calibration data:
+
+1. Send the unit's bank to OpenAM-SP: MASTER, SYSEX MENU, SEND ALL PRESETS, into the plugin's MIDI input (the
+   standalone or an AU), or into the port chosen under MIDI PORTS. OpenAM-SP saves it and WRITE adds to it.
+2. WRITE INIT to slot 99.
+3. Send the bank file to the unit with SysEx Librarian.
+4. Does slot 99 play INIT while the other slots are unchanged? SEND ALL PRESETS again and save it as
+   `bank-back.syx`.
+
+RECEIVE sends the request messages that the two editors send. Check that the unit answers them:
+
+1. Under MIDI PORTS, choose the unit's MIDI input and output.
+2. RECEIVE, Panel: does the display show "RECEIVED" and the sound's name?
+3. RECEIVE, All presets: does it show "BANK RECEIVED"? Write down what happens.
+
 ## Part 2: one parameter at a time
 
 Start each capture from the INIT sound of Part 1 (reselect the slot to undo the last change).

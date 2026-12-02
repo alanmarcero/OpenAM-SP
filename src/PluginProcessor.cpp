@@ -1,268 +1,643 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73) */
+ * Copyright (C) 2026 swtdr34mz (KONSEQUENT 73, FAKE5), OpenAM-SP changes Alan Marcero */
 #include "PluginProcessor.h"
-#include "PluginEditor.h"
-#include <cmath>
+#include "BinaryData.h"
+#include "PanelDialog.h"
+#include "PatchFolderIO.h"
+#include <climits>
 
-/* ------------------------------------------------------------------------------- parameters --- */
-juce::String ksValueText(int i, float v)
+using namespace sp;
+
+namespace
 {
-    char t[32];
-    ks_value_text(i, v, t, (int)sizeof t);
-    return juce::String(t);
+constexpr int UNSENT = INT_MIN;
+
+const sp_dump_t &factoryDump()
+{
+    static const auto dump = [] {
+        auto d = std::make_unique<sp_dump_t>();
+        sp_parse((const uint8_t *)BinaryData::AlanM_Moog_Phatty_Rev1_syx, (size_t)BinaryData::AlanM_Moog_Phatty_Rev1_syxSize, d.get());
+        return d;
+    }();
+    return *dump;
 }
 
-juce::AudioProcessorValueTreeState::ParameterLayout KsProcessor::createLayout()
+juce::String presetName(const sp_preset_t &p)
 {
-    juce::AudioProcessorValueTreeState::ParameterLayout layout;
-    float def[KS_NPARAM];
-    ks_preset_values(0, def);
-    for (int i = 0; i < KS_NPARAM; i++) {
-        const ks_param_t *d = ks_param_info(i);
-        juce::ParameterID id{ paramId(i), 1 };
-        if (d->kind == PK_CHOICE) {
-            juce::StringArray ch;
-            for (int k = 0; k < d->count; k++) ch.add(d->choice[k]);
-            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d->name, ch, (int)def[i]));
-        } else if (d->kind == PK_SWITCH) {
-            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d->name, juce::StringArray{ "OFF", "ON" }, def[i] > 0.5f ? 1 : 0));
-        } else {
-            layout.add(std::make_unique<juce::AudioParameterFloat>(
-                id, d->name, juce::NormalisableRange<float>(0.0f, 1.0f), def[i],
-                juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return ksValueText(i, v); })));
+    char name[SP_NAME_LEN + 1];
+    sp_name(&p, name);
+    return juce::String(name).trim();
+}
+
+// One preset takes the file's name; more take "<file> 07 NAME".
+void addFile(const juce::File &file, std::vector<SpProcessor::Entry> &list)
+{
+    juce::MemoryBlock mb;
+    if (file.getFileName().startsWith("._") || file.getSize() > (1 << 20) || !file.loadFileAsData(mb))
+        return;
+    const auto *b = (const uint8_t *)mb.getData();
+    const size_t n = mb.getSize();
+    auto dump = std::make_unique<sp_dump_t>();
+    std::vector<SpProcessor::Entry> found;
+    for (size_t at = 0; at < n; at++) {
+        if (b[at] != 0xF0)
+            continue;
+        size_t end = at;
+        while (end < n && b[end] != 0xF7)
+            end++;
+        if (end == n)
+            break;
+        const int kind = sp_parse(b + at, end + 1 - at, dump.get());
+        at = end;
+        if (kind == SP_NONE)
+            continue;
+        const int count = kind == SP_BANK ? SP_BANK_PRESETS : 1;
+        for (int i = 0; i < count; i++) {
+            SpProcessor::Entry e{{}, {dump->preset[i]}, file, 0, {}};
+            sp_unit_id(dump.get(), &e.model, e.version);
+            found.push_back(e);
         }
     }
+    const auto stem = file.getFileNameWithoutExtension();
+    for (size_t i = 0; i < found.size(); i++) {
+        found[i].name = stem;
+        if (found.size() > 1)
+            found[i].name << juce::String::formatted(" %02d ", (int)i) << presetName(found[i].prog.raw);
+        list.push_back(found[i]);
+    }
+}
+
+// Shared by every instance.
+juce::PropertiesFile::Options settingsOptions()
+{
+    juce::PropertiesFile::Options o;
+    o.applicationName = "settings";
+    o.filenameSuffix = ".xml";
+    o.folderName = "OpenAM-SP";
+    o.osxLibrarySubFolder = "Application Support";
+    o.millisecondsBeforeSaving = 0;
+    return o;
+}
+} // namespace
+
+juce::AudioProcessorValueTreeState::ParameterLayout SpProcessor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    for (int p = 0; p < NPARAM; p++) {
+        const ParamDef &d = PARAMS[p];
+        layout.add(std::make_unique<juce::AudioParameterInt>(
+            juce::ParameterID{d.id, 1}, d.name, d.lo, d.hi, d.def,
+            juce::AudioParameterIntAttributes().withStringFromValueFunction([p](int v, int) {
+                char t[32];
+                paramText(p, v, t, sizeof t);
+                return juce::String(t);
+            })));
+    }
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"volume", 1}, "Volume", juce::NormalisableRange<float>(0.0f, 1.0f), 0.7f,
+        juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) {
+            if (v <= 0.0001f)
+                return juce::String("-inf");
+            return juce::String(20.0f * std::log10(v * v * 2.0f), 1) + " dB";
+        })));
     return layout;
 }
 
-KsProcessor::KsProcessor()
-    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts(*this, nullptr, "KONSEQUENT37", createLayout())
+SpProcessor::SpProcessor()
+    : AudioProcessor(BusesProperties()
+                         .withInput("Ext In", juce::AudioChannelSet::mono(), false)
+                         .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts(*this, nullptr, "OPENAMSP", createLayout())
 {
-    for (int i = 0; i < KS_NPARAM; i++) {
-        params.push_back(apvts.getParameter(paramId(i)));
-        raw.push_back(apvts.getRawParameterValue(paramId(i)));
-        sent[i] = -1.0f;
+    for (int p = 0; p < NPARAM; p++) {
+        params[p] = apvts.getParameter(PARAMS[p].id);
+        raw[p] = apvts.getRawParameterValue(PARAMS[p].id);
+        ccFollow[(size_t)p].store(-1);
     }
-    engine = ks_new(44100.0f);
-    uiScale.store(lastScale());
-    loadUserPresets();
+    volumeParam = apvts.getParameter("volume");
+    volumeRaw = apvts.getRawParameterValue("volume");
+    loadPrograms();
+    applyProgram(programs[0].prog, true);
+    startTimerHz(30);
 }
 
-/* the user's folder, Documents/OpenAM-SP (the presets, the settings) */
-static juce::File userFolder()
+SpProcessor::~SpProcessor()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("OpenAM-SP");
-}
-/* the size last used, in settings.xml (beside the presets): a new instance opens at it */
-static juce::File settingsFile() { return userFolder().getChildFile("settings.xml"); }
-float KsProcessor::lastScale()
-{
-    if (auto xml = juce::XmlDocument::parse(settingsFile()))
-        if (xml->hasAttribute("uiScale"))
-            return (float)juce::jlimit(0.4, 1.5, xml->getDoubleAttribute("uiScale"));
-    return -1.0f;                        /* (never set: the editor makes it as large as the screen allows) */
-}
-void KsProcessor::rememberScale(float s)
-{
-    juce::XmlElement xml("K37SETTINGS");
-    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
-    xml.setAttribute("uiScale", (double)juce::jlimit(0.4f, 1.5f, s));
-    settingsFile().getParentDirectory().createDirectory();
-    xml.writeTo(settingsFile());
+    stopTimer();
+    closePorts();
 }
 
-KsProcessor::~KsProcessor() { ks_free(engine); }
+int SpProcessor::value(int p) const { return (int)std::lround(midiCc.valueFor(raw[p])); }
 
-bool KsProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+void SpProcessor::setValue(int p, int v)
 {
-    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo() ||
-           layouts.getMainOutputChannelSet() == juce::AudioChannelSet::mono();
+    auto *q = params[p];
+    q->beginChangeGesture();
+    q->setValueNotifyingHost(q->convertTo0to1((float)juce::jlimit(PARAMS[p].lo, PARAMS[p].hi, v)));
+    q->endChangeGesture();
 }
 
-void KsProcessor::prepareToPlay(double sampleRate, int)
+int SpProcessor::getNumPrograms()
 {
-    const juce::ScopedLock sl(stateLock);
-    ks_set_rate(engine, (float)sampleRate);
-    for (int i = 0; i < KS_NPARAM; i++) sent[i] = -1.0f;
-    sendParams(true);
-    keyboardState.reset();
+    if (wrapperType == wrapperType_VST3)
+        return juce::jmax(HOST_PROGRAMS, programCount());
+    return programCount();
 }
 
-void KsProcessor::sendParams(bool all)
+void SpProcessor::applyProgram(const Program &p, bool toHost)
 {
-    for (int i = 0; i < KS_NPARAM; i++) {
-        float v = raw[(size_t)i]->load();
-        if (all || v != sent[i]) { ks_param(engine, i, v); sent[i] = v; }
-    }
-}
-
-/* ------------------------------------------------------------------------------------ MIDI --- */
-void KsProcessor::handleMidi(const juce::MidiMessage &m)
-{
-    if (m.isNoteOn()) ks_note_on(engine, m.getNoteNumber(), m.getFloatVelocity());
-    else if (m.isNoteOff()) ks_note_off(engine, m.getNoteNumber());
-    else if (m.isPitchWheel()) ks_bend(engine, (float)(m.getPitchWheelValue() - 8192) / 8192.0f);
-    else if (m.isChannelPressure()) ks_pressure(engine, (float)m.getChannelPressureValue() / 127.0f);
-    else if (m.isAftertouch()) ks_pressure(engine, (float)m.getAfterTouchValue() / 127.0f);
-    else if (m.isController()) {
-        int cc = m.getControllerNumber(), v = m.getControllerValue();
-        if (cc == 1) ks_modwheel(engine, (float)v / 127.0f);
-        else if (cc == 64) ks_sustain(engine, v >= 64);
-        else if (cc == 120 || cc == 123) ks_all_off(engine);
-    } else if (m.isAllNotesOff()) ks_all_off(engine);
-}
-
-void KsProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
-{
-    juce::ScopedNoDenormals noDenormals;
-    const juce::ScopedTryLock sl(stateLock);
-    int n = buffer.getNumSamples();
-    if (!sl.isLocked()) { buffer.clear(); return; }
-    keyboardState.processNextMidiBuffer(midi, 0, n, true);
-    sendParams(false);
-    ks_offline(engine, isNonRealtime() ? 1 : 0);
     {
-        float bpm = 0.0f; double ppq = 0.0; bool playing = false;
-        if (auto *ph = getPlayHead())
-            if (auto pos = ph->getPosition()) {
-                if (auto b = pos->getBpm()) bpm = (float)*b;
-                if (auto q = pos->getPpqPosition()) ppq = *q;
-                playing = pos->getIsPlaying();
-            }
-        ks_transport(engine, bpm, ppq, playing ? 1 : 0);
+        juce::SpinLock::ScopedLockType lock(progLock);
+        pending = p;
+        live = p;
     }
-    if (restRequest.exchange(0)) ks_seq_rest(engine);
-    if (tieRequest.exchange(0)) ks_seq_tie(engine);
-    if (clearRequest.exchange(0)) ks_seq_clear(engine);
-    if (panicRequest.exchange(0)) ks_all_off(engine);
-
-    float *l = buffer.getWritePointer(0);
-    float *r = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
-    std::vector<float> tmp;
-    if (!r) { tmp.resize((size_t)n); r = tmp.data(); }
-    int pos = 0;
-    for (const auto meta : midi) {
-        int at = juce::jlimit(0, n, meta.samplePosition);
-        if (at > pos) { ks_render(engine, l + pos, r + pos, at - pos); pos = at; }
-        handleMidi(meta.getMessage());
-    }
-    if (pos < n) ks_render(engine, l + pos, r + pos, n - pos);
-    for (int c = 2; c < buffer.getNumChannels(); c++) buffer.clear(c, 0, n);
-    int a, b;
-    bool sounding = ks_notes(engine, &a, &b) != 0;
-    note1.store(sounding ? a : -1);
-    note2.store(sounding ? b : -1);
-    envF.store(ks_env(engine, 0)); envA.store(ks_env(engine, 1));
-    lfo1.store(ks_lfo(engine, 0)); lfo2.store(ks_lfo(engine, 1));
-    seqLen.store(ks_seq_length(engine)); seqPos.store(ks_seq_pos(engine));
-    int w = scopeW.load();
-    for (int i = 0; i < n; i++) { scope[w] = l[i]; w = (w + 1) & (SCOPE - 1); }
-    scopeW.store(w);
+    pendingSet.store(true);
+    if (!toHost)
+        return;
+    for (int i = 0; i < NPATCH; i++)
+        params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)programValue(p, i)));
 }
 
-/* -------------------------------------------------------------------------------- programs --- */
-static bool keptOnProgramChange(int i) { return i == P_QUALITY || i == P_VOLUME; }   /* (settings, not sound) */
-
-void KsProcessor::setCurrentProgram(int index)
+void SpProcessor::setCurrentProgram(int index)
 {
-    if (index < 0 || index >= getNumPrograms()) return;
+    if (index < 0 || index >= programCount())
+        return;
     program = index;
-    std::vector<float> v((size_t)KS_NPARAM);
-    if (index < KS_NPRESETS) ks_preset_values(index, v.data());
-    else v = userPresets[(size_t)(index - KS_NPRESETS)].v;
-    for (int i = 0; i < KS_NPARAM; i++) {
-        if (keptOnProgramChange(i)) continue;
-        auto *p = params[(size_t)i];
-        p->setValueNotifyingHost(p->convertTo0to1(v[(size_t)i]));
-    }
+    applyProgram(programs[(size_t)index].prog, true);
     updateHostDisplay(ChangeDetails().withProgramChanged(true));
 }
 
-const juce::String KsProcessor::getProgramName(int index)
+const juce::String SpProcessor::getProgramName(int index)
 {
-    if (index >= 0 && index < KS_NPRESETS) return KS_PRESETS[index].name;
-    if (index >= KS_NPRESETS && index < getNumPrograms()) return userPresets[(size_t)(index - KS_NPRESETS)].name;
-    return {};
+    if (index < 0 || index >= programCount())
+        return {};
+    return programs[(size_t)index].name;
 }
 
-juce::File KsProcessor::presetFolder()
+Program SpProcessor::currentProgram() const
 {
-    return userFolder().getChildFile("Presets");
+    Program p;
+    {
+        juce::SpinLock::ScopedLockType lock(progLock);
+        p = live;
+    }
+    for (int i = 0; i < NPATCH; i++)
+        setProgramValue(p, i, value(i));
+    return p;
 }
 
-void KsProcessor::loadUserPresets()
+bool SpProcessor::edited() const
 {
-    userPresets.clear();
-    auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.k37");
+    if (program < 0 || program >= programCount())
+        return false;
+    const Program &s = programs[(size_t)program].prog;
+    for (int i = 0; i < NPATCH; i++)
+        if (value(i) != programValue(s, i))
+            return true;
+    return false;
+}
+
+juce::File SpProcessor::patchFolder() { return pdlg::docsOrAppData().getChildFile("OpenAM-SP").getChildFile("Patches"); }
+juce::File SpProcessor::bankFile()
+{
+    return pdlg::docsOrAppData().getChildFile("OpenAM-SP").getChildFile("Banks").getChildFile("OpenAM-SP bank.syx");
+}
+
+void SpProcessor::loadPrograms()
+{
+    std::vector<Entry> list;
+    const sp_dump_t &f = factoryDump();
+    for (int i = 0; i < SP_BANK_PRESETS; i++) {
+        Entry e{juce::String::formatted("%02d ", i) + presetName(f.preset[i]), {f.preset[i]}, {}, 0, {}};
+        sp_unit_id(&f, &e.model, e.version);
+        list.push_back(e);
+    }
+    auto files = patchFolder().findChildFiles(juce::File::findFiles, true, "*.syx;*.SYX");
     files.sort();
-    float def[KS_NPARAM];
-    ks_preset_values(0, def);
-    for (auto &f : files)
-        if (auto xml = juce::XmlDocument::parse(f)) {
-            if (!xml->hasTagName("K37PRESET")) continue;
-            UserPreset u;
-            u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
-            u.v.resize((size_t)KS_NPARAM);
-            for (int i = 0; i < KS_NPARAM; i++)
-                u.v[(size_t)i] = juce::jlimit(0.0f, ks_param_max(i), (float)xml->getDoubleAttribute("p" + juce::String(i), def[i]));
-            userPresets.push_back(std::move(u));
-        }
+    for (const auto &file : files)
+        addFile(file, list);
+    juce::SpinLock::ScopedLockType lock(progLock);
+    programs.swap(list);
 }
 
-int KsProcessor::savePreset(const juce::String &name)
+void SpProcessor::rescan()
 {
-    auto clean = name.trim().toUpperCase().substring(0, 20);
-    if (clean.isEmpty()) return -1;
-    juce::XmlElement xml("K37PRESET");
-    xml.setAttribute("name", clean);
-    xml.setAttribute("version", 1);
-    for (int i = 0; i < KS_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)value(i));
-    auto folder = presetFolder();
+    const auto cur = getProgramName(program);
+    loadPrograms();
+    if (getProgramName(program) != cur)
+        for (int i = programCount(); --i >= 0;)
+            if (getProgramName(i) == cur) {
+                program = i;
+                break;
+            }
+    program = juce::jmin(program, programCount() - 1);
+    updateHostDisplay(ChangeDetails().withProgramChanged(true));
+}
+
+int SpProcessor::writeProgram(const juce::String &name, int slot)
+{
+    const auto clean = juce::File::createLegalFileName(name.trim()).substring(0, SP_NAME_LEN);
+    if (clean.isEmpty() || slot < 0 || slot >= SP_BANK_PRESETS)
+        return -1;
+    Program p = currentProgram();
+    sp_set_name(&p.raw, clean.toRawUTF8());
+    const Entry &from = programs[(size_t)juce::jlimit(0, programCount() - 1, program)];
+    auto single = std::make_unique<sp_dump_t>();
+    sp_single(single.get(), &p.raw, slot, from.model, from.version);
+    std::vector<uint8_t> bytes(SP_BANK_SIZE);
+    const auto folder = patchFolder();
     folder.createDirectory();
-    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".k37"))) return -1;
-    loadUserPresets();
-    for (size_t i = 0; i < userPresets.size(); i++)
-        if (userPresets[i].name == clean) {
-            program = KS_NPRESETS + (int)i;
+    const auto file = folder.getChildFile(clean + ".syx");
+    size_t len = sp_write(single.get(), bytes.data(), bytes.size());
+    if (len == 0 || !file.replaceWithData(bytes.data(), len))
+        return -1;
+
+    // The bank: the last one written or received, else the factory bank.
+    auto bank = std::make_unique<sp_dump_t>();
+    juce::MemoryBlock old;
+    const auto bf = bankFile();
+    if (!bf.loadFileAsData(old) || sp_parse((const uint8_t *)old.getData(), old.getSize(), bank.get()) != SP_BANK)
+        *bank = factoryDump();
+    bank->preset[slot] = single->preset[0];
+    len = sp_write(bank.get(), bytes.data(), bytes.size());
+    bf.getParentDirectory().createDirectory();
+    if (len == 0 || !bf.replaceWithData(bytes.data(), len))
+        return -1;
+
+    {
+        juce::SpinLock::ScopedLockType lock(progLock);
+        live = Program{single->preset[0]};
+    }
+    loadPrograms();
+    for (int i = 0; i < programCount(); i++)
+        if (programs[(size_t)i].file == file) {
+            program = i;
             updateHostDisplay(ChangeDetails().withProgramChanged(true));
             return program;
         }
     return -1;
 }
 
-/* ----------------------------------------------------------------------------------- state --- */
-void KsProcessor::getStateInformation(juce::MemoryBlock &dest)
+bool SpProcessor::openPorts(const juce::String &in, const juce::String &out, juce::String &error)
+{
+    closePorts();
+    for (const auto &d : juce::MidiInput::getAvailableDevices())
+        if (d.name == in)
+            midiIn = juce::MidiInput::openDevice(d.identifier, this);
+    for (const auto &d : juce::MidiOutput::getAvailableDevices())
+        if (d.name == out)
+            midiOut = juce::MidiOutput::openDevice(d.identifier);
+    const juce::String busy = " could not be opened. It is not connected, or another program uses it.";
+    if (in.isNotEmpty() && midiIn == nullptr)
+        error = "MIDI IN " + in.quoted() + busy;
+    if (out.isNotEmpty() && midiOut == nullptr)
+        error = "MIDI OUT " + out.quoted() + busy;
+    if (midiIn != nullptr) {
+        midiIn->start();
+        inPort = in;
+    }
+    if (midiOut != nullptr)
+        outPort = out;
+    juce::PropertiesFile settings(settingsOptions());
+    settings.setValue("midiIn", in);
+    settings.setValue("midiOut", out);
+    return error.isEmpty();
+}
+
+void SpProcessor::reopenPorts()
+{
+    if (midiIn != nullptr || midiOut != nullptr)
+        return;
+    juce::PropertiesFile settings(settingsOptions());
+    juce::String error;
+    openPorts(settings.getValue("midiIn"), settings.getValue("midiOut"), error);
+}
+
+void SpProcessor::closePorts()
+{
+    if (midiIn != nullptr)
+        midiIn->stop();
+    midiIn.reset();
+    midiOut.reset();
+    inPort = {};
+    outPort = {};
+}
+
+bool SpProcessor::request(int kind)
+{
+    if (midiOut == nullptr)
+        return false;
+    uint8_t m[SP_REQUEST_SIZE];
+    sp_request(m, kind, 0);
+    midiOut->sendMessageNow(juce::MidiMessage::createSysExMessage(m + 1, SP_REQUEST_SIZE - 2));
+    return true;
+}
+
+void SpProcessor::handleIncomingMidiMessage(juce::MidiInput *, const juce::MidiMessage &m)
+{
+    if (!m.isSysEx())
+        return;
+    const auto *d = m.getRawData();
+    const juce::ScopedLock lock(portLock);
+    portIn.emplace_back(d, d + m.getRawDataSize());
+}
+
+// A bank becomes the bank that WRITE adds to. A preset or panel also plays.
+void SpProcessor::handleSysex(const uint8_t *d, size_t n)
+{
+    auto dump = std::make_unique<sp_dump_t>();
+    const int kind = sp_parse(d, n, dump.get());
+    if (kind == SP_NONE)
+        return;
+    auto name = presetName(dump->preset[0]);
+    if (kind == SP_BANK)
+        name = "Bank " + juce::Time::getCurrentTime().formatted("%Y-%m-%d %H%M");
+    if (name.isEmpty())
+        name = "Received";
+    const auto folder = patchFolder();
+    folder.createDirectory();
+    pfio::Result r;
+    pfio::put(folder, name + ".syx", juce::MemoryBlock(d, n), r);
+    dumpSeq++;
+    if (kind == SP_BANK) {
+        bankFile().getParentDirectory().createDirectory();
+        bankFile().replaceWithData(d, n);
+        rescan();
+        dumpNews = "BANK RECEIVED\n" + name;
+        return;
+    }
+    rescan();
+    for (int i = programCount(); --i >= 0;)
+        if (std::memcmp(programs[(size_t)i].prog.raw.b, dump->preset[0].b, SP_PRESET_SIZE) == 0) {
+            setCurrentProgram(i);
+            break;
+        }
+    dumpNews = "RECEIVED\n" + name;
+}
+
+void SpProcessor::timerCallback()
+{
+    const uint32_t seq = pcSeq.load();
+    const int index = pcProgram.exchange(-1);
+    if (index >= 0 && index < programCount())
+        setCurrentProgram(index);
+    pcDone.store(seq);
+
+    for (int p = 0; p < NPARAM; p++) {
+        int v = ccFollow[(size_t)p].load();
+        if (v < 0)
+            continue;
+        params[p]->setValueNotifyingHost(params[p]->convertTo0to1((float)v));
+        ccFollow[(size_t)p].compare_exchange_strong(v, -1);
+    }
+    float vol = ccVolume.load();
+    if (vol >= 0.0f) {
+        volumeParam->setValueNotifyingHost(vol);
+        ccVolume.compare_exchange_strong(vol, -1.0f);
+    }
+
+    while (sysexFifo.getNumReady() > 0) {
+        const auto scope = sysexFifo.read(1);
+        const Sysex &s = sysexIn[(size_t)scope.startIndex1];
+        handleSysex(s.data.data(), (size_t)s.len);
+    }
+    std::vector<std::vector<uint8_t>> fromPort;
+    {
+        const juce::ScopedLock lock(portLock);
+        fromPort.swap(portIn);
+    }
+    for (const auto &m : fromPort)
+        handleSysex(m.data(), m.size());
+}
+
+bool SpProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+    const auto in = layouts.getMainInputChannelSet();
+    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo()
+           && (in.isDisabled() || in == juce::AudioChannelSet::mono());
+}
+
+void SpProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
+{
+    engine.prepare(sampleRate);
+    extBuf.assign((size_t)juce::jmax(samplesPerBlock, 512), 0.0f);
+    const Program cur = currentProgram();
+    {
+        juce::SpinLock::ScopedLockType lock(progLock);
+        pending = cur;
+    }
+    pendingSet.store(true);
+    for (int i = NPATCH; i < NPARAM; i++)
+        sent[i] = UNSENT;
+    lastGain = -1.0f;
+}
+
+void SpProcessor::setEngineProgram(const Program &p)
+{
+    for (int i = 0; i < NPATCH; i++) {
+        sent[i] = programValue(p, i);
+        engine.setParam(i, sent[i]);
+    }
+    if (value(P_PRESET_MWHL) == 0)
+        return;
+    // Loading the mod wheel from w89 is a guess (docs/SYSEX.md).
+    const int w89 = ~(p.raw.b[89] << 4 | p.raw.b[90] >> 4) & 0xFFF;
+    engine.modWheel((float)w89 / 4095.0f);
+}
+
+void SpProcessor::sendParams()
+{
+    const bool pcWaiting = pcSeq.load() != pcDone.load();
+    for (int i = pcWaiting ? NPATCH : 0; i < NPARAM; i++) {
+        if (ccFollow[(size_t)i].load(std::memory_order_relaxed) >= 0)
+            continue;
+        const int v = value(i);
+        if (v == sent[i])
+            continue;
+        engine.setParam(i, v);
+        sent[i] = v;
+    }
+}
+
+void SpProcessor::programChange(int pc)
+{
+    const int index = (bankMsb * 128 + bankLsb) * 128 + pc;
+    Program p;
+    {
+        juce::SpinLock::ScopedTryLockType lock(progLock);
+        if (!lock.isLocked() || index >= (int)programs.size())
+            return;
+        p = programs[(size_t)index].prog;
+    }
+    setEngineProgram(p);
+    pcProgram.store(index);
+    pcSeq.fetch_add(1);
+}
+
+void SpProcessor::queueSysex(const juce::MidiMessage &m)
+{
+    const int len = m.getRawDataSize();
+    if (len > SP_BANK_SIZE)
+        return;
+    const auto scope = sysexFifo.write(1);
+    if (scope.blockSize1 == 0)
+        return;
+    Sysex &s = sysexIn[(size_t)scope.startIndex1];
+    std::memcpy(s.data.data(), m.getRawData(), (size_t)len);
+    s.len = len;
+}
+
+void SpProcessor::handleMidi(const juce::MidiMessage &m)
+{
+    if (m.isNoteOn()) {
+        engine.noteOn(m.getNoteNumber(), m.getVelocity());
+        return;
+    }
+    if (m.isNoteOff()) {
+        engine.noteOff(m.getNoteNumber());
+        return;
+    }
+    if (m.isPitchWheel()) {
+        engine.bend((float)(m.getPitchWheelValue() - 8192) / 8192.0f);
+        return;
+    }
+    if (m.isProgramChange()) {
+        programChange(m.getProgramChangeNumber());
+        return;
+    }
+    if (m.isSysEx()) {
+        queueSysex(m);
+        return;
+    }
+    if (!m.isController())
+        return;
+    const int cc = m.getControllerNumber(), v = m.getControllerValue();
+    if (midiCc.applyCc(cc, v)) {
+        sendParams();
+        return;
+    }
+    switch (cc) {
+    case 0: bankMsb = v; return;
+    case 32: bankLsb = v; return;
+    case 7: ccVolume.store((float)v / 127.0f); return;
+    default: break;
+    }
+    // A mapping on CC n also takes its LSB, CC n + 32, from the chart.
+    if (cc >= 32 && cc < 64 && midiCc.hasMapping(cc - 32))
+        return;
+    const int p = engine.controller(cc, v);
+    if (p < 0)
+        return;
+    sent[p] = engine.param(p);
+    ccFollow[(size_t)p].store(sent[p]);
+}
+
+void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    const bool extOn = getTotalNumInputChannels() > 0;
+    float *L = buffer.getWritePointer(0);
+    float *R = buffer.getWritePointer(1);
+
+    if (pendingSet.exchange(false)) {
+        Program p;
+        {
+            juce::SpinLock::ScopedLockType lock(progLock);
+            p = pending;
+        }
+        setEngineProgram(p);
+    }
+    sendParams();
+    if (panicNow.exchange(false))
+        engine.panic();
+
+    double bpm = 120.0, ppq = 0.0;
+    bool playing = false;
+    if (auto *ph = getPlayHead())
+        if (auto pos = ph->getPosition()) {
+            bpm = pos->getBpm().orFallback(120.0);
+            ppq = pos->getPpqPosition().orFallback(0.0);
+            playing = pos->getIsPlaying();
+        }
+    engine.host(playing, ppq, bpm);
+
+    // Channel 0 holds the external input, so the engine gets a copy.
+    int done = 0;
+    const auto renderTo = [&](int at) {
+        while (done < at) {
+            const int len = juce::jmin(at - done, (int)extBuf.size());
+            const float *ext = nullptr;
+            if (extOn) {
+                std::copy(L + done, L + done + len, extBuf.begin());
+                ext = extBuf.data();
+            }
+            engine.render(L + done, R + done, ext, len);
+            done += len;
+        }
+    };
+    for (const auto meta : midi) {
+        renderTo(juce::jlimit(0, n, meta.samplePosition));
+        handleMidi(meta.getMessage());
+    }
+    renderTo(n);
+
+    voicesNow.store(engine.voicesSounding(), std::memory_order_relaxed);
+    lfoNow.store(engine.lfoValue(), std::memory_order_relaxed);
+    filterEgNow.store(engine.envValue(0), std::memory_order_relaxed);
+    volumeEgNow.store(engine.envValue(1), std::memory_order_relaxed);
+    arpNow.store(engine.arpRunning(), std::memory_order_relaxed);
+
+    float vol = ccVolume.load(std::memory_order_relaxed);
+    if (vol < 0.0f)
+        vol = midiCc.valueFor(volumeRaw);
+    const float gain = vol * vol * 2.0f;
+    if (lastGain < 0.0f)
+        lastGain = gain;
+    buffer.applyGainRamp(0, n, lastGain, gain);
+    lastGain = gain;
+}
+
+void SpProcessor::getStateInformation(juce::MemoryBlock &destData)
 {
     auto state = apvts.copyState();
+    state.setProperty("program", program, nullptr);
+    state.setProperty("uiScale", (double)uiScale.load(), nullptr);
+    state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
+    midiCc.writeState(state);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
-    xml->setAttribute("program", program);
-    xml->setAttribute("uiScale", (double)uiScale.load());
-    {
-        const juce::ScopedLock sl(stateLock);
-        int n = ks_seq_length(engine);
-        xml->setAttribute("seq", juce::Base64::toBase64(ks_seq_steps(engine), sizeof(ks_step_t) * (size_t)n));
-    }
-    copyXmlToBinary(*xml, dest);
+    const Program p = currentProgram();
+    xml->createNewChildElement("PRESET")->setAttribute("data", juce::String::toHexString(p.raw.b, SP_PRESET_SIZE, 0));
+    copyXmlToBinary(*xml, destData);
 }
 
-void KsProcessor::setStateInformation(const void *data, int size)
+void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
-    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
-    if (!xml || !xml->hasTagName(apvts.state.getType())) return;
-    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
-    {
-        double v = xml->getDoubleAttribute("uiScale", (double)lastScale());
-        uiScale.store(v > 0.0 ? (float)juce::jlimit(0.4, 1.5, v) : -1.0f);   /* (-1: never set) */
+    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
+    if (!xml || !xml->hasTagName(apvts.state.getType()))
+        return;
+    juce::MemoryBlock mb;
+    if (auto *pe = xml->getChildByName("PRESET")) {
+        mb.loadFromHexString(pe->getStringAttribute("data"));
+        xml->removeChildElement(pe, true);
     }
-    juce::MemoryOutputStream blob;
-    if (juce::Base64::convertFromBase64(blob, xml->getStringAttribute("seq"))) {
-        const juce::ScopedLock sl(stateLock);
-        ks_seq_set(engine, (const ks_step_t *)blob.getData(), (int)(blob.getDataSize() / sizeof(ks_step_t)));
-    }
-    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    auto state = juce::ValueTree::fromXml(*xml);
+    midiCc.restoreState(state);
+    state.removeChild(state.getChildWithName("MidiCcMappings"), nullptr);
+    program = juce::jlimit(0, programCount() - 1, (int)state.getProperty("program", 0));
+    uiScale = (float)(double)state.getProperty("uiScale", 0.75);
+    uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
+    apvts.replaceState(state);
+    if (mb.getSize() != SP_PRESET_SIZE)
+        return;
+    // The preset adds the name and the bits that no parameter holds.
+    Program p;
+    std::memcpy(p.raw.b, mb.getData(), SP_PRESET_SIZE);
+    for (int i = 0; i < NPATCH; i++)
+        setProgramValue(p, i, value(i));
+    applyProgram(p, false);
 }
 
-juce::AudioProcessorEditor *KsProcessor::createEditor() { return new KsEditor(*this); }
+juce::AudioProcessorEditor *SpProcessor::createEditor() { return new juce::GenericAudioProcessorEditor(*this); }
 
-juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new KsProcessor(); }
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new SpProcessor(); }

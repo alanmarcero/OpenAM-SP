@@ -70,23 +70,23 @@ jobs:
           build-tests/sysex_test presets/Alan-M_Moog_Phatty_Rev1.syx
           build-tests/engine_tests presets/Alan-M_Moog_Phatty_Rev1.syx
 
-  # the panel as pictures (tools/render): the look, checked without a DAW
-  panel:
+  # the host check and the panel as pictures (tools/snapshot.cpp), without a DAW
+  host-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: dependencies
         run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS
-      - name: render
+      - name: build
         run: |
-          cmake -S tools/render -B build-render -G Ninja
-          cmake --build build-render
+          cmake -B build-shot -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENAMSP_SNAPSHOT=ON -DOPENAMSP_FORMATS=VST3
+          cmake --build build-shot --target OpenAmSpShot
+      - name: check and render
+        run: |
           mkdir -p shots
-          r=build-render/k37_render_artefacts/Release/k37_render
-          $r shots/panel.png 1 1.0
-          $r shots/panel-shift.png 1 1.0 shift
-          # the window's size kept (closed and opened again, with the project, a new instance)
-          xvfb-run -a build-render/k37_ui_test_artefacts/Release/k37_ui_test || build-render/k37_ui_test_artefacts/Release/k37_ui_test
+          s=build-shot/OpenAmSpShot_artefacts/Release/OpenAmSpShot
+          xvfb-run -a $s shots/panel.png 1
+          xvfb-run -a $s shots/window075.png 0.75
       - uses: actions/upload-artifact@v4
         with:
           name: OpenAMSP-panel
