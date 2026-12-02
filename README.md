@@ -9,6 +9,14 @@ oversampling and build pipeline).
 
 ![OpenAM-SP editor](docs/screenshots/preview.png)
 
+[Download the latest release](https://github.com/alanmarcero/OpenAM-SP/releases/latest) · [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest)
+
+## Beta
+
+All of these plugins are in beta. The macOS and Linux builds may not always be up to date, so the Windows build is the main release target for now. A plugin can change dramatically from one release to the next, but the goal is for each one to keep getting better.
+
+[See the illuminated FRONT and EDIT page screenshots and snapshot instructions.](docs/SCREENSHOTS.md)
+
 ## Features
 
 - The unit's voice: two oscillators whose WAVE morphs from triangle through sawtooth and square to a narrow pulse,
