@@ -1,16 +1,15 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Alan Marcero (OpenAM-SP) */
-// OpenAM-SP's parameters. The sound is the Slim Phatty preset's fields in the units the unit stores (knobs 0..4095,
-// switches their stored index), so a preset reads in and writes out unchanged. The globals come after it: the unit
-// keeps them outside a preset too (its MASTER menus and performance controls).
+// The first NPATCH parameters are the preset's fields in the unit's stored units, so presets convert without loss.
+// The globals follow.
 #pragma once
 #include "sysex.h"
 #include <cstdint>
 
 namespace sp
 {
-// The choices, in their stored order (the order of the OS 3.1 CC chart).
-enum ModSource { MS_TRI, MS_SQR, MS_SAW, MS_RAMP, MS_FILTER_EG, MS_OSC2, NMODSRC }; // 5 and 6: MOD SRC 5 and 6 pick
+// The choices, in stored order.
+enum ModSource { MS_TRI, MS_SQR, MS_SAW, MS_RAMP, MS_FILTER_EG, MS_OSC2, NMODSRC }; // MOD SRC 5 and 6 pick sources 5 and 6
 enum ModDest { MD_PITCH, MD_FILTER, MD_WAVE, MD_OSC2, NMODDST };                      // MOD DEST2: OFF, then these
 enum LfoTrigger { LT_OFF, LT_ON, LT_AUTO };
 enum Octave { OCT_16, OCT_8, OCT_4, OCT_2 };
@@ -27,7 +26,7 @@ extern const int POLY_VOICES[NVOICES];               // VOICES: 1 (MONO, the uni
 extern const float DIV_BEATS[NDIV];                  // each clock division's length in quarter notes
 
 enum Param {
-    // the preset: the codec's fields, in its order (P_x == SP_x)
+    // the preset's fields (P_x == SP_x)
     P_MOD_RATE, P_MOD_AMOUNT, P_MOD_SRC, P_MOD_DST, P_MOD_SRC5, P_MOD_SRC6, P_MOD_DST2, P_LFO_KB_TRIG,
     P_OSC1_OCT, P_OSC1_WAVE, P_OSC1_LEVEL, P_OSC2_OCT, P_OSC2_WAVE, P_OSC2_LEVEL, P_OSC2_FREQ, P_SYNC,
     P_GLIDE_RATE, P_GLIDE_ON, P_GLIDE_LEGATO,
@@ -46,7 +45,7 @@ static_assert(P_ARP_MODE == SP_ARP_MODE && NPATCH == SP_ARP_MODE + 1, "the prese
 enum Kind : uint8_t { K_NUM, K_SIGNED, K_CHOICE, K_BPM, K_CENTS };
 
 struct ParamDef {
-    const char *id;                                  // the host's id (stable: saved projects)
+    const char *id;                                  // the host's id; saved projects use it
     const char *name;                                // the host's and the display's name
     int lo, hi, def;
     Kind kind;
@@ -54,8 +53,8 @@ struct ParamDef {
 };
 extern const ParamDef PARAMS[NPARAM];
 
-// The CC that sets each parameter (OS 3.1's chart; cc -1: none). A knob reads 7 bits, or 14 with the LSB at cc + 32.
-// For a switch, the largest step at or below the CC value picks the choice.
+// The OS 3.1 chart's CC for each parameter (cc -1: none). A knob takes 7 bits, or 14 with the LSB on cc + 32.
+// A switch takes the choice of the largest step at or below the value.
 struct CcDef {
     int cc;
     const uint8_t *steps;                            // nullptr: a knob
@@ -68,20 +67,20 @@ void paramText(int p, int v, char *out, int n);
 // The value in physical units ("~ 1.23 kHz"); empty when it has none.
 void paramUnits(int p, int v, char *out, int n);
 
-// The knobs' tapers, shared by the engine and paramUnits. Estimates between the manual's end points.
+// The knob tapers for the engine and paramUnits. The curves between the manual's end points are estimates.
 float lfoHz(int v);
 float cutoffHz(int v);
 float egSeconds(int v);
 float glideSeconds(int v);
 float osc2Semitones(int v);
 
-// A preset: its 113 bytes as the unit stores them (the fields this code does not know stay as they came).
+// A preset's 113 bytes. Edits keep the bits this code does not know.
 struct Program {
     sp_preset_t raw;
 };
 void programInit(Program &p);                        // a plain sawtooth with the filter open
-// The parameter's value from the preset, and the other way. Two fields differ from their stored form: FILTER
-// VELOCITY is stored 0..16 (8 is 0), and ARP OCTAVES in dagargo's order (+1 is 0, then +2, +3, -3, -2, -1, 0).
+// Two parameters differ from the stored value. FILTER VELOCITY is stored 0..16 (8 is 0).
+// ARP OCTAVES is stored in dagargo's order: +1, +2, +3, -3, -2, -1, 0.
 int programValue(const Program &p, int param);
 void setProgramValue(Program &p, int param, int value);
 } // namespace sp

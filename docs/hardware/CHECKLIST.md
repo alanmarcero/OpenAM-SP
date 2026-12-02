@@ -63,12 +63,12 @@ OSC 2 LEVEL, CUTOFF, RES, KB, EG, O.L., and ATTACK, DECAY, SUSTAIN, RELEASE of b
 
 ## Part 3: the calibration recording
 
-`docs/hardware/calibration.mid` plays 14 of the bank's presets (it sends program change 0-99 for presets 1-100).
+`docs/hardware/calibration.mid` plays 14 of the bank's presets. It selects them with program changes 0-99, which the unit numbers 00-99.
 For each preset it plays four held notes (C2, C3, C4, C5), a staccato phrase, and where the sound needs it the mod
 wheel, a legato glide, or one note at velocities 20, 64 and 127.
 
-1. Restore the bank if Part 1 or 2 changed a slot the file uses (9, 13, 19, 23, 26, 40, 47, 54, 68, 75, 87, 92,
-   97, 99).
+1. Restore the bank if Part 1 or 2 changed a slot the file uses (08, 12, 18, 22, 25, 39, 46, 53, 67, 74, 86, 91,
+   96, 98).
 2. Set PRESET MWHL to OFF, the arpeggiator off, the OCTAVE buttons unlit, and the VOLUME knob at 3 o'clock.
    Note the VOLUME position if you choose another one.
 3. Play the file from a DAW to the unit's MIDI input. Record the audio output: one mono WAV, 48 kHz, 24 bit,

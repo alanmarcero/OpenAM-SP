@@ -10,22 +10,22 @@ PPQ = 480
 BPM = 120
 SECOND = PPQ * BPM // 60                      # ticks in one second
 
-# preset number (1-100) -> the extra tests: 'wheel', 'glide', 'velocity'
+# the unit's preset number (00-99) -> the extra tests: 'wheel', 'glide', 'velocity'
 PRESETS = [
-    (9, ('velocity',)),   # BA EZ 303: resonance, 2 poles, overload
-    (13, ('glide',)),     # BA ForkMySaw: glide on, osc 1 at 4'
-    (19, ()),             # BA Hell Reser: high resonance, 3 poles
-    (23, ()),             # BA Jaguar 64: osc 2 at +7 semitones
-    (26, ()),             # BA Kut Krunch: overload at maximum
-    (40, ('glide',)),     # BA RunwayGldr: a slow glide
-    (47, ('wheel',)),     # LD Always: triangle LFO to pitch, long release
-    (54, ('wheel',)),     # LD Buzzsaw: triangle LFO to wave, full sustain
-    (68, ()),             # LD Glass City: slow volume and filter attacks
-    (75, ('velocity',)),  # LD Kalasik: key tracking, filter EG attack
-    (87, ()),             # LD TB303: 1 pole, resonance, overload
-    (92, ()),             # PLK AnalogSaw: pluck, mod source 6
-    (97, ('wheel',)),     # PLK Syncer: sync, LFO to osc 2
-    (99, ()),             # PLK Usurp: 1 pole, second mod destination
+    (8, ('velocity',)),   # BA EZ 303: resonance, 2 poles, overload
+    (12, ('glide',)),     # BA ForkMySaw: glide on, osc 1 at 4'
+    (18, ()),             # BA Hell Reser: high resonance, 3 poles
+    (22, ()),             # BA Jaguar 64: osc 2 at +7 semitones
+    (25, ()),             # BA Kut Krunch: overload at maximum
+    (39, ('glide',)),     # BA RunwayGldr: a slow glide
+    (46, ('wheel',)),     # LD Always: triangle LFO to pitch, long release
+    (53, ('wheel',)),     # LD Buzzsaw: triangle LFO to wave, full sustain
+    (67, ()),             # LD Glass City: slow volume and filter attacks
+    (74, ('velocity',)),  # LD Kalasik: key tracking, filter EG attack
+    (86, ()),             # LD TB303: 1 pole, resonance, overload
+    (91, ()),             # PLK AnalogSaw: pluck, mod source 6
+    (96, ('wheel',)),     # PLK Syncer: sync, LFO to osc 2
+    (98, ()),             # PLK Usurp: 1 pole, second mod destination
 ]
 HELD = [36, 48, 60, 72]                       # C2 C3 C4 C5
 PHRASE = [48, 51, 55, 58, 60, 58, 55, 51] * 2
@@ -44,27 +44,27 @@ def timeline():
 
     for number, extras in PRESETS:
         events.append((t, bytes([0xB0, 1, 0]), ''))
-        events.append((t, bytes([0xC0, number - 1]), 'preset %d' % number))
+        events.append((t, bytes([0xC0, number]), 'preset %02d' % number))
         t += SECOND // 2
         for key in HELD:
-            note(t, key, 2 * SECOND, 'preset %d held %d' % (number, key))
+            note(t, key, 2 * SECOND, 'preset %02d held %d' % (number, key))
             t += 4 * SECOND
         step = SECOND // 8                    # 1/16 notes at 120 BPM, half gate
         for i, key in enumerate(PHRASE):
-            note(t + i * step, key, step // 2, 'preset %d staccato' % number if i == 0 else '')
+            note(t + i * step, key, step // 2, 'preset %02d staccato' % number if i == 0 else '')
         t += len(PHRASE) * step + 2 * SECOND
         if 'wheel' in extras:
-            note(t, 60, 4 * SECOND, 'preset %d wheel' % number)
+            note(t, 60, 4 * SECOND, 'preset %02d wheel' % number)
             events.append((t + SECOND, bytes([0xB0, 1, 127]), ''))
             events.append((t + 4 * SECOND, bytes([0xB0, 1, 0]), ''))
             t += 6 * SECOND
         if 'glide' in extras:
-            note(t, 48, 2 * SECOND, 'preset %d glide' % number)
+            note(t, 48, 2 * SECOND, 'preset %02d glide' % number)
             note(t + SECOND, 60, 2 * SECOND, '')
             t += 5 * SECOND
         if 'velocity' in extras:
             for velocity in VELOCITIES:
-                note(t, 48, 3 * SECOND // 2, 'preset %d velocity %d' % (number, velocity), velocity)
+                note(t, 48, 3 * SECOND // 2, 'preset %02d velocity %d' % (number, velocity), velocity)
                 t += 3 * SECOND
     return sorted(events, key=lambda e: e[0])
 

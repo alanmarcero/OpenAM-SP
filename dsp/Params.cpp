@@ -42,7 +42,7 @@ static const char *const QUALITY[] = {"ECO", "HIGH"};
 #define KNOB(id, name, def) {id, name, 0, 4095, def, K_NUM, nullptr}
 #define C(id, name, n, def, list) {id, name, 0, (n) - 1, def, K_CHOICE, list}
 
-// The defaults make INIT: one sawtooth, the filter open, the unit's documented menu defaults.
+// The defaults make INIT. They use the manual's defaults where it gives one.
 const ParamDef PARAMS[NPARAM] = {
     KNOB("mod_rate", "Mod Rate", 2048),
     KNOB("mod_amount", "Mod Amount", 2048),
@@ -158,8 +158,7 @@ void paramText(int p, int v, char *out, int n)
     }
 }
 
-// The tapers. The manual gives the ends of each range; the curve between them is an estimate until recordings of
-// the unit calibrate it (docs/hardware/CHECKLIST.md).
+// The manual gives each range's ends. The curves are estimates until recordings calibrate them (docs/hardware/).
 float lfoHz(int v) { return 0.2f * std::pow(2500.0f, v / 4095.0f); }          // 0.2 to 500 Hz, 6 Hz at 11 o'clock
 float cutoffHz(int v) { return 20.0f * std::pow(800.0f, v / 4095.0f); }       // 20 Hz to 16 kHz
 float egSeconds(int v) { return 0.001f * std::pow(10000.0f, v / 4095.0f); }   // 1 ms to 10 s
@@ -227,7 +226,7 @@ void setProgramValue(Program &p, int param, int value)
 
 void programInit(Program &p)
 {
-    // The bits this code does not know, as most of the presets in the owner's bank have them.
+    // The unknown bits as most presets in the owner's bank have them.
     static const sp_preset_t TYPICAL = {{
         0x01, 0x02, 0x01, 0x00, 0x06, 0x25, 0x25, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x21, 0xb8, 0x00, 0x01,
         0x01, 0x01, 0x02, 0x09, 0x0b, 0x18, 0x22, 0xff, 0xf0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,

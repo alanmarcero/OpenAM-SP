@@ -83,7 +83,7 @@ manual's ADVANCED PRESET pages. Units are the manual's; the curves between the e
 
 | Bits | Field | Values | Meaning | CC |
 |---|---|---|---|---|
-| p0[6:0] | number | 1-100 | the preset's slot | |
+| p0[6:0] | number | 1-100 | the preset's slot; the unit shows slots as 00-99 | |
 | p1-p13 | name | 13 indices into ` A-Z0-9a-z!#$%&()*?@` | | |
 | w25 | MOD (LFO) RATE | 0-4095 | 0.2 to 500 Hz (the spec table says 50 Hz; the text, and "6 Hz at about 11 o'clock", say 500) | 3 |
 | w91 | MOD AMOUNT | 0-4095 | the depth the mod wheel reaches | 6 |
