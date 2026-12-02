@@ -8,7 +8,6 @@
 #include <atomic>
 #include "konsequent.h"
 #include "presets.h"
-#include "SwtdRemote.h"
 
 class KsProcessor : public juce::AudioProcessor
 {
@@ -24,7 +23,7 @@ public:
     juce::AudioProcessorEditor *createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "KONSEQUENT 73"; }
+    const juce::String getName() const override { return "OpenAM-SP"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -39,7 +38,7 @@ public:
     void getStateInformation(juce::MemoryBlock &destData) override;
     void setStateInformation(const void *data, int sizeInBytes) override;
 
-    /* the user's own sounds (SAVE): files in Documents/KONSEQUENT 73/Presets, after the factory ones */
+    /* the user's own sounds (SAVE): files in Documents/OpenAM-SP/Presets, after the factory ones */
     struct UserPreset { juce::String name; std::vector<float> v; };
     std::vector<UserPreset> userPresets;
     static juce::File presetFolder();
@@ -75,13 +74,6 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void handleMidi(const juce::MidiMessage &m);
     void sendParams(bool all);
-
-public:
-    /* the phone remote (swtd-remote/): the main controls from a phone on the Wi-Fi */
-    swtd::remote::Remote remote{"KONSEQUENT 73", juce::Colour(0xffe8382f), this};
-
-private:
-    void setupRemote();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KsProcessor)
 };

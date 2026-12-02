@@ -333,10 +333,6 @@ Panel::Panel(KsProcessor &p) : proc(p)
 {
     setSize(W, H);
     build();
-    /* PHONE: the phone remote's QR code, in the bottom strip after the formats */
-    phone = proc.remote.makeButton(juce::Colour(0xffdcdcdc), juce::Colour(0xff1d1e20));
-    phone->setBounds(392, 898, 104, 26);
-    addAndMakeVisible(*phone);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     startTimerHz(30);
 }
