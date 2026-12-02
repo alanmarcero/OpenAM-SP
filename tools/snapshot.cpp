@@ -108,6 +108,10 @@ int main(int argc, char **argv)
         check(proc.value(P_CUTOFF) == 4095 && hostValue(proc, P_CUTOFF) == 4095, "CC 19 and 51 (14 bits) set CUTOFF to 4095; the host follows");
         ccs({{19, 64}, {51, 0}});
         check(proc.value(P_CUTOFF) == 2048, "CC 19 64 and CC 51 0 set CUTOFF to 2048");
+        proc.midiCc.assignCc("resonance", 19);
+        ccs({{51, 127}});
+        check(proc.value(P_CUTOFF) == 2048, "a mapping on CC 19 also takes CC 51 from CUTOFF");
+        proc.midiCc.assignCc("resonance", -1);
         ccs({{109, 40}});
         check(proc.value(P_POLES) == 1, "CC 109 40 sets 2 POLES");
     }
