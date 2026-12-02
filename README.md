@@ -1,7 +1,7 @@
 # OpenAM-SP
 
-A monosynth in the spirit of the Moog Slim Phatty. It plays the presets of a real unit and reads and writes the
-unit's own SysEx dumps.
+A monosynth in the spirit of the Moog Slim Phatty. It comes pre-loaded with Alan Marcero's 100-patch Slim Phatty bank
+and reads and writes the unit's own SysEx dumps.
 
 Unofficial: not made, endorsed or supported by Moog Music.
 
