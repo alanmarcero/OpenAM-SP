@@ -13,6 +13,7 @@ public:
     Engine();
     void prepare(double sampleRate);
     void setParam(int p, int v);
+    void setPatch(const Program &p);
     int param(int p) const;
 
     void noteOn(int note, int velocity);             // velocity 1..127
@@ -38,6 +39,7 @@ public:
 
 private:
     static constexpr int MAX_VOICES = 24;
+    static constexpr int VOICE_POOL = 96;
     static constexpr int NKEYS = 128;
     enum Stage { ST_IDLE, ST_ATTACK, ST_DECAY, ST_SUSTAIN, ST_RELEASE };
     struct Env {
@@ -53,6 +55,8 @@ private:
     };
     struct Voice {
         int note = 60, velocity = 0;
+        int uniSlot = 0, uniCount = 1;
+        uint32_t groupId = 0;
         bool gate = false, running = false;
         float pitch = 60.0f;                         // after glide
         float vel = 0.0f;                            // 0..1, slewed
@@ -60,6 +64,7 @@ private:
         // render() sets these at each chunk and interpolates from the previous chunk's values.
         float pitch1 = 0.0f, pitch2 = 0.0f;
         float cutFrom = 0.0f, cutTo = 0.0f, egFrom = 0.0f, egTo = 0.0f, ampFrom = 0.0f, ampTo = 0.0f;
+        float gainLFrom = 1.0f, gainLTo = 1.0f, gainRFrom = 1.0f, gainRTo = 1.0f;
         float lfoPhase = 0.0f, lfo = 0.0f, held = 0.0f; // held: the S-H value
         uint32_t seed = 1;
         float drift[2][2] = {};
@@ -68,16 +73,29 @@ private:
         float y[4] = {}, ty[4] = {}, fbz = 0.0f;     // the ladder filter
         HalfBand hb[2];
         float dcx = 0.0f, dcy = 0.0f;
+        float hpfIc1 = 0.0f, hpfIc2 = 0.0f;          // 12 dB/oct Butterworth SVF HPF
     };
 
     void play(Voice &v, int note, int velocity, bool legato, int gateMode);
     void release(int note);
     void monoFollow(bool legato);
+    bool isMonoMode() const;
+    int polyUnisonMaxNotes() const;
+    int countGatedGroups() const;
+    uint32_t oldestGroup(bool gatedOnly) const;
+    void stealGroup(uint32_t gid, bool recordStolen, int *slots, bool *wasGated, int &found, int needed);
+    uint32_t startPolyUnisonNote(int note, int velocity, bool legato, int gateMode);
+    void startMonoUnisonStack(int note, int velocity, bool legato, int gateMode);
+    void resizeMonoUnison(int newU);
+    void releaseGroup(uint32_t gid);
 
     float sampleRate = 44100.0f;
     int P[NPARAM];
     float knob[NPATCH];                              // P, smoothed
-    Voice voices[MAX_VOICES];
+    float hpfSmooth = 0.0f, unisonDetuneSmooth = 11.0f, unisonSpreadSmooth = 0.0f;
+    bool hpfActive = false;
+    float hpfA1 = 0.0f, hpfA2 = 0.0f, hpfA3 = 0.0f, hpfMix = 0.0f;
+    Voice voices[VOICE_POOL];
     Key keys[NKEYS];                                 // in the order played
     int nkeys = 0;
     int stolen[NKEYS];                               // POLY: held keys without a voice, the latest last
@@ -86,6 +104,7 @@ private:
     int narp = 0;
     bool sustainOn = false;
     int nextVoice = 0;
+    uint32_t nextGroupId = 0, arpGroup = 0;
     float bendAmount = 0.0f, wheel = 0.0f;
     int wheelMsb = 0;
     int knobMsb[32] = {};

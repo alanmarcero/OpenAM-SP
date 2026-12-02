@@ -152,11 +152,13 @@ void SpProcessor::applyProgram(const Program &p, bool toHost)
         pending = p;
         live = p;
     }
+    pendingResetHpf.store(toHost);
     pendingSet.store(true);
     if (!toHost)
         return;
     for (int i = 0; i < NPATCH; i++)
         params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)programValue(p, i)));
+    params[P_HPF]->setValueNotifyingHost(0.0f);
 }
 
 void SpProcessor::setCurrentProgram(int index)
@@ -430,17 +432,26 @@ void SpProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
         juce::SpinLock::ScopedLockType lock(progLock);
         pending = cur;
     }
+    pendingResetHpf.store(false);
     pendingSet.store(true);
     for (int i = NPATCH; i < NPARAM; i++)
         sent[i] = UNSENT;
     lastGain = -1.0f;
 }
 
-void SpProcessor::setEngineProgram(const Program &p)
+void SpProcessor::setEngineProgram(const Program &p, bool resetHpf)
 {
-    for (int i = 0; i < NPATCH; i++) {
-        sent[i] = programValue(p, i);
-        engine.setParam(i, sent[i]);
+    if (resetHpf) {
+        engine.setPatch(p);
+        for (int i = 0; i < NPATCH; i++)
+            sent[i] = programValue(p, i);
+        sent[P_HPF] = 0;
+    }
+    if (!resetHpf) {
+        for (int i = 0; i < NPATCH; i++) {
+            sent[i] = programValue(p, i);
+            engine.setParam(i, sent[i]);
+        }
     }
     if (value(P_PRESET_MWHL) == 0)
         return;
@@ -453,6 +464,8 @@ void SpProcessor::sendParams()
 {
     const bool pcWaiting = pcSeq.load() != pcDone.load();
     for (int i = pcWaiting ? NPATCH : 0; i < NPARAM; i++) {
+        if (pcWaiting && i == P_HPF)
+            continue;
         if (ccFollow[(size_t)i].load(std::memory_order_relaxed) >= 0)
             continue;
         const int v = value(i);
@@ -473,7 +486,7 @@ void SpProcessor::programChange(int pc)
             return;
         p = programs[(size_t)index].prog;
     }
-    setEngineProgram(p);
+    setEngineProgram(p, true);
     pcProgram.store(index);
     pcSeq.fetch_add(1);
 }
@@ -545,12 +558,13 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     float *R = buffer.getWritePointer(1);
 
     if (pendingSet.exchange(false)) {
+        const bool resetHpf = pendingResetHpf.exchange(false);
         Program p;
         {
             juce::SpinLock::ScopedLockType lock(progLock);
             p = pending;
         }
-        setEngineProgram(p);
+        setEngineProgram(p, resetHpf);
     }
     sendParams();
     if (panicNow.exchange(false))

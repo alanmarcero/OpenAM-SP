@@ -111,33 +111,37 @@ struct Cell {
     const char *label;
 };
 constexpr float TA0 = 16.18f, TA1 = 40.69f, TB0 = 71.96f, TB1 = 97.73f;
+constexpr float READ_W = 15.8f, HPF_X = 324.7f;
+const juce::Rectangle<float> HPF_TRACK{HPF_X - 4.8f, 24.4f, 9.6f, 29.6f};
 const Cell CELLS[] = {
-    {P_MOD_RATE, 125.11f, TA0, "LFO RATE"}, {P_MOD_AMOUNT, 145.71f, TA0, "AMOUNT"},
-    {P_MOD_SRC, 125.11f, TA1, "SOURCE"}, {P_MOD_DST, 145.71f, TA1, "DESTINATION"},
-    {P_OSC1_OCT, 170.14f, TA0, "OCTAVE 1"}, {P_OSC1_WAVE, 190.74f, TA0, "WAVE 1"}, {P_OSC1_LEVEL, 211.34f, TA0, "LEVEL 1"},
-    {P_SYNC, 231.94f, TA0, "SYNC"}, {P_GLIDE_RATE, 252.54f, TA0, "GLIDE"},
-    {P_OSC2_OCT, 170.14f, TA1, "OCTAVE 2"}, {P_OSC2_WAVE, 190.74f, TA1, "WAVE 2"}, {P_OSC2_LEVEL, 211.34f, TA1, "LEVEL 2"},
-    {P_OSC2_FREQ, 231.94f, TA1, "FREQ 2"}, {P_GLIDE_ON, 252.54f, TA1, "GLIDE ON"},
-    {P_CUTOFF, 276.96f, TA0, "CUTOFF"}, {P_RESONANCE, 297.56f, TA0, "RES"}, {P_KB_AMOUNT, 318.16f, TA0, "KB AMOUNT"},
-    {P_EG_AMOUNT, 276.96f, TA1, "EG AMOUNT"}, {P_OVERLOAD, 297.56f, TA1, "OVERLOAD"}, {ACTIVITY_CELL, 318.16f, TA1, "ACTIVITY"},
-    {P_VOL_A, 342.59f, TA0, "VOL ATTACK"}, {P_VOL_D, 363.19f, TA0, "VOL DECAY"}, {P_VOL_S, 383.79f, TA0, "VOL SUSTAIN"},
-    {P_VOL_R, 404.39f, TA0, "VOL RELEASE"}, {P_FLT_A, 342.59f, TA1, "FLT ATTACK"}, {P_FLT_D, 363.19f, TA1, "FLT DECAY"},
-    {P_FLT_S, 383.79f, TA1, "FLT SUSTAIN"}, {P_FLT_R, 404.39f, TA1, "FLT RELEASE"},
-    {P_POLES, 31.6f, TB0, "POLES"}, {P_EG_RELEASE, 52.2f, TB0, "EG RELEASE"}, {P_GATE, 72.8f, TB0, "GATE"},
-    {P_GLIDE_LEGATO, 93.4f, TB0, "GLIDE MODE"}, {P_LFO_KB_TRIG, 114.0f, TB0, "LFO KB TRIG"}, {P_FLT_SENS, 134.6f, TB0, "FILT VEL"},
-    {P_VOL_SENS, 155.2f, TB0, "VOL VEL"},
-    {P_MOD_SRC5, 31.6f, TB1, "MOD SRC 5"}, {P_MOD_SRC6, 52.2f, TB1, "MOD SRC 6"}, {P_MOD_DST2, 72.8f, TB1, "MOD DEST 2"},
-    {P_PB_UP, 93.4f, TB1, "BEND UP"}, {P_PB_DOWN, 114.0f, TB1, "BEND DOWN"}, {P_KB_PRIORITY, 134.6f, TB1, "KB PRIORITY"},
-    {P_SCALE, 155.2f, TB1, "SCALE"},
-    {P_ARP_ON, 185.6f, TB0, "ARP"}, {P_ARP_LATCH, 206.2f, TB0, "LATCH"}, {P_ARP_CLOCK, 226.8f, TB0, "CLOCK"},
-    {P_ARP_DIV, 247.4f, TB0, "DIVISION"}, {P_ARP_GATE, 185.6f, TB1, "GATE"}, {P_ARP_OCTAVES, 206.2f, TB1, "OCTAVES"},
-    {P_ARP_PATTERN, 226.8f, TB1, "PATTERN"}, {P_ARP_MODE, 247.4f, TB1, "MODE"},
-    {P_TEMPO, 277.8f, TB0, "TEMPO"}, {P_ARP_CLOCK_G, 298.4f, TB0, "ARP CLOCK"}, {P_ARP_DIV_G, 319.0f, TB0, "ARP DIV"},
-    {P_ARP_GATE_G, 339.6f, TB0, "ARP GATE"}, {P_LFO_SYNC, 360.2f, TB0, "LFO SYNC"}, {P_PRIORITY_G, 380.8f, TB0, "KB PRIORITY"},
-    {P_PRESET_MWHL, 401.4f, TB0, "MOD WHEEL"},
-    {P_OCTAVE, 277.8f, TB1, "OCTAVE"}, {P_FINE_TUNE, 298.4f, TB1, "FINE TUNE"}, {P_OUTPUT, 319.0f, TB1, "OUTPUT"},
-    {Panel::VOLUME, 339.6f, TB1, "VOLUME"}, {P_VOICES, 360.2f, TB1, "VOICES"}, {P_QUALITY, 380.8f, TB1, "QUALITY"},
-    {PANIC_CELL, 401.4f, TB1, "PANIC"},
+    {P_MOD_RATE, 123.9f, TA0, "LFO RATE"}, {P_MOD_AMOUNT, 143.5f, TA0, "AMOUNT"},
+    {P_MOD_SRC, 123.9f, TA1, "SOURCE"}, {P_MOD_DST, 143.5f, TA1, "DESTINATION"},
+    {P_OSC1_OCT, 165.5f, TA0, "OCTAVE 1"}, {P_OSC1_WAVE, 185.1f, TA0, "WAVE 1"}, {P_OSC1_LEVEL, 204.7f, TA0, "LEVEL 1"},
+    {P_SYNC, 224.3f, TA0, "SYNC"}, {P_GLIDE_RATE, 243.9f, TA0, "GLIDE"},
+    {P_OSC2_OCT, 165.5f, TA1, "OCTAVE 2"}, {P_OSC2_WAVE, 185.1f, TA1, "WAVE 2"}, {P_OSC2_LEVEL, 204.7f, TA1, "LEVEL 2"},
+    {P_OSC2_FREQ, 224.3f, TA1, "FREQ 2"}, {P_GLIDE_ON, 243.9f, TA1, "GLIDE ON"},
+    {P_CUTOFF, 265.9f, TA0, "CUTOFF"}, {P_RESONANCE, 285.5f, TA0, "RES"}, {P_KB_AMOUNT, 305.1f, TA0, "KB AMOUNT"},
+    {P_EG_AMOUNT, 265.9f, TA1, "EG AMOUNT"}, {P_OVERLOAD, 285.5f, TA1, "OVERLOAD"}, {ACTIVITY_CELL, 305.1f, TA1, "ACTIVITY"},
+    {P_VOL_A, 346.75f, TA0, "VOL ATTACK"}, {P_VOL_D, 366.35f, TA0, "VOL DECAY"}, {P_VOL_S, 385.95f, TA0, "VOL SUSTAIN"},
+    {P_VOL_R, 405.55f, TA0, "VOL RELEASE"}, {P_FLT_A, 346.75f, TA1, "FLT ATTACK"}, {P_FLT_D, 366.35f, TA1, "FLT DECAY"},
+    {P_FLT_S, 385.95f, TA1, "FLT SUSTAIN"}, {P_FLT_R, 405.55f, TA1, "FLT RELEASE"},
+    {P_POLES, 27.725f, TB0, "POLES"}, {P_EG_RELEASE, 47.075f, TB0, "EG RELEASE"}, {P_GATE, 66.425f, TB0, "GATE"},
+    {P_GLIDE_LEGATO, 85.775f, TB0, "GLIDE MODE"}, {P_LFO_KB_TRIG, 105.125f, TB0, "LFO KB TRIG"},
+    {P_FLT_SENS, 124.475f, TB0, "FILT VEL"}, {P_VOL_SENS, 143.825f, TB0, "VOL VEL"},
+    {P_MOD_SRC5, 27.725f, TB1, "MOD SRC 5"}, {P_MOD_SRC6, 47.075f, TB1, "MOD SRC 6"}, {P_MOD_DST2, 66.425f, TB1, "MOD DEST 2"},
+    {P_PB_UP, 85.775f, TB1, "BEND UP"}, {P_PB_DOWN, 105.125f, TB1, "BEND DOWN"}, {P_KB_PRIORITY, 124.475f, TB1, "KB PRIORITY"},
+    {P_SCALE, 143.825f, TB1, "SCALE"},
+    {P_ARP_ON, 166.475f, TB0, "ARP"}, {P_ARP_LATCH, 185.825f, TB0, "LATCH"}, {P_ARP_CLOCK, 205.175f, TB0, "CLOCK"},
+    {P_ARP_DIV, 224.525f, TB0, "DIVISION"}, {P_ARP_GATE, 166.475f, TB1, "GATE"}, {P_ARP_OCTAVES, 185.825f, TB1, "OCTAVES"},
+    {P_ARP_PATTERN, 205.175f, TB1, "PATTERN"}, {P_ARP_MODE, 224.525f, TB1, "MODE"},
+    {P_UNISON, 247.175f, TB0, "MODE"}, {P_UNISON_VOICES, 266.525f, TB0, "VOICES"},
+    {P_UNISON_DETUNE, 247.175f, TB1, "DETUNE"}, {P_UNISON_SPREAD, 266.525f, TB1, "SPREAD"},
+    {P_TEMPO, 289.175f, TB0, "TEMPO"}, {P_ARP_CLOCK_G, 308.525f, TB0, "ARP CLOCK"}, {P_ARP_DIV_G, 327.875f, TB0, "ARP DIV"},
+    {P_ARP_GATE_G, 347.225f, TB0, "ARP GATE"}, {P_LFO_SYNC, 366.575f, TB0, "LFO SYNC"},
+    {P_PRIORITY_G, 385.925f, TB0, "KB PRIORITY"}, {P_PRESET_MWHL, 405.275f, TB0, "MOD WHEEL"},
+    {P_OCTAVE, 289.175f, TB1, "OCTAVE"}, {P_FINE_TUNE, 308.525f, TB1, "FINE TUNE"}, {P_OUTPUT, 327.875f, TB1, "OUTPUT"},
+    {Panel::VOLUME, 347.225f, TB1, "VOLUME"}, {P_VOICES, 366.575f, TB1, "VOICES"}, {P_QUALITY, 385.925f, TB1, "QUALITY"},
+    {PANIC_CELL, 405.275f, TB1, "PANIC"},
 };
 
 // A band's dark cuts at the section borders
@@ -263,7 +267,7 @@ public:
         // a notch: 1 % of the travel, or one step (shift, or a switch)
         const auto &range = q->getNormalisableRange();
         const float step = range.interval / range.getRange().getLength();
-        const float by = range.interval > 0.0f && (e.mods.isShiftDown() || q->getNumSteps() <= 40) ? step : 0.01f;
+        const float by = range.interval > 0.0f && (e.mods.isShiftDown() || q->getNumSteps() <= 40) ? step : juce::jmax(step, 0.01f);
         q->beginChangeGesture();
         q->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, panel.position(p) + (float)d * by));
         q->endChangeGesture();
@@ -284,6 +288,81 @@ private:
     std::function<int()> target;
     float shown = -1.0f, startY = 0.0f, startV = 0.0f;
     int held = 0;
+    bool right = false;
+};
+
+// A vertical slider for a single parameter (HPF on EDIT). Drag up or down (shift: finely), wheel, double-click to reset.
+class Slider : public Part, public Panel::Live
+{
+public:
+    Slider(Panel &pn, juce::Rectangle<float> trackMm, int param)
+        : Part(trackMm.expanded(1.2f, 3.0f), trackMm.expanded(1.2f, 3.0f)), panel(pn), track(trackMm), p(param) {}
+
+    void paintMm(juce::Graphics &g) override { drawSliderCap(g, track, shown); }
+    void poll() override
+    {
+        const float v = panel.position(p);
+        if (std::abs(v - shown) < 1e-6f)
+            return;
+        shown = v;
+        repaint();
+    }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        right = e.mods.isPopupMenu();
+        startY = e.position.y;
+        if (right) {
+            panel.proc.midiCc.showMenu(panel.params[p]->paramID, *this);
+            return;
+        }
+        startV = panel.position(p);
+        panel.params[p]->beginChangeGesture();
+        panel.touch(p);
+    }
+    void mouseDrag(const juce::MouseEvent &e) override
+    {
+        if (right)
+            return;
+        const float dy = startY - e.position.y;
+        const float scale = e.mods.isShiftDown() ? 900.0f : track.getHeight() * MM;
+        panel.touch(p);
+        panel.params[p]->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, startV + dy / scale));
+    }
+    void mouseUp(const juce::MouseEvent &) override
+    {
+        if (!right)
+            panel.params[p]->endChangeGesture();
+    }
+    void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &w) override
+    {
+        const int d = (w.deltaY > 0.0f) - (w.deltaY < 0.0f);
+        if (d == 0)
+            return;
+        auto *q = panel.params[p];
+        const auto &range = q->getNormalisableRange();
+        const float step = range.interval / range.getRange().getLength();
+        const float by = e.mods.isShiftDown() && range.interval > 0.0f ? step : 0.01f;
+        q->beginChangeGesture();
+        q->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, panel.position(p) + (float)d * by));
+        q->endChangeGesture();
+        panel.touch(p);
+    }
+    void mouseDoubleClick(const juce::MouseEvent &e) override
+    {
+        if (e.mods.isPopupMenu())
+            return;
+        auto *q = panel.params[p];
+        q->beginChangeGesture();
+        q->setValueNotifyingHost(q->getDefaultValue());
+        q->endChangeGesture();
+        panel.touch(p);
+    }
+
+private:
+    Panel &panel;
+    juce::Rectangle<float> track;
+    int p;
+    float shown = -1.0f, startY = 0.0f, startV = 0.0f;
     bool right = false;
 };
 
@@ -980,14 +1059,14 @@ void Panel::buildEdit()
     auto &edit = pages[EDIT];
     edit.art = [this](juce::Graphics &g) {
         paintShared(g);
-        drawCuts(g, {157.925f, 264.75f, 330.375f}, BAND_TOP);
-        const std::pair<const char *, float> titles[] = {{"MODULATION", 135.41f}, {"OSCILLATORS", 211.34f}, {"FILTER", 297.56f},
-                                                         {"ENVELOPE GENERATORS", 373.49f}};
+        drawCuts(g, {154.5f, 254.9f, 335.7f}, BAND_TOP);
+        const std::pair<const char *, float> titles[] = {{"MODULATION", 133.7f}, {"OSCILLATORS", 204.7f}, {"FILTER", 295.3f},
+                                                         {"ENVELOPE GENERATORS", 376.15f}};
         for (const auto &[t, x] : titles)
             drawText(g, t, {x, 14.75f}, Face::title, TITLE, col::darkInk);
         // the upper sections hang from the title band down to the second band
         juce::Path rules;
-        for (const float x : {112.9f, 157.925f, 264.75f, 330.375f, 416.6f}) {
+        for (const float x : {112.9f, 154.5f, 254.9f, 335.7f, 416.6f}) {
             rules.startNewSubPath(x, BAND_BOTTOM);
             rules.lineTo(x, 65.2f);
         }
@@ -996,16 +1075,20 @@ void Panel::buildEdit()
         band.addRoundedRectangle(16.2f, 65.2f, 400.6f, 6.13f, 2.35f, 2.35f, true, true, false, false);
         g.setColour(col::print);
         g.fillPath(band);
-        drawCuts(g, {170.4f, 262.6f}, 65.2f);
-        const std::pair<const char *, float> lower[] = {{"ADVANCED PRESET", 93.4f}, {"ARPEGGIATOR", 216.5f}, {"MASTER", 339.6f}};
+        drawCuts(g, {155.15f, 235.85f, 277.85f}, 65.2f);
+        const std::pair<const char *, float> lower[] = {{"ADVANCED PRESET", 85.775f}, {"ARPEGGIATOR", 195.5f},
+                                                        {"UNISON", 256.85f}, {"MASTER", 347.225f}};
         for (const auto &[t, x] : lower)
             drawText(g, t, {x, 69.9f}, Face::title, TITLE, col::darkInk);
-        for (const auto &[x0, x1] : {std::pair{16.4f, 170.4f}, {170.4f, 262.6f}, {262.6f, 416.6f}})
+        for (const auto &[x0, x1] : {std::pair{16.4f, 155.15f}, {155.15f, 235.85f}, {235.85f, 277.85f}, {277.85f, 416.6f}})
             drawFrame(g, x0, x1, 71.33f, FRAME_BOTTOM, 2.3f);
+
+        drawText(g, "HPF", {HPF_X, TA0 + LABEL_AT}, Face::label, CELL_LABEL, col::ink);
+        drawSliderTrack(g, HPF_TRACK);
 
         for (const auto &c : CELLS) {
             const juce::Point<float> at(c.x, c.top + KNOB_AT);
-            drawText(g, c.label, {c.x, c.top + LABEL_AT}, Face::label, CELL_LABEL, col::ink);
+            drawText(g, c.label, {c.x, c.top + LABEL_AT}, Face::label, CELL_LABEL, col::ink, 0, 17.4f);
             if (c.param == ACTIVITY_CELL) {
                 for (const auto &[t, dx] : {std::pair{"LFO", -5.5f}, {"FILT", 0.0f}, {"VOL", 5.5f}})
                     drawText(g, t, {c.x + dx, at.y + 4.3f}, Face::option, OPTION, col::ink);
@@ -1017,6 +1100,9 @@ void Panel::buildEdit()
             drawTicks(g, at, 5.75f, 6.6f, steps <= 12 ? steps : 11, -150.0f, 150.0f, 0.3f, false);
         }
     };
+
+    add<Readout>(edit, *this, juce::Rectangle<float>(HPF_X - READ_W * 0.5f, TA1 + READ_AT, READ_W, READ_H), P_HPF);
+    add<Slider>(edit, *this, HPF_TRACK, P_HPF)->setComponentID("knob:" + params[P_HPF]->paramID);
 
     for (const auto &c : CELLS) {
         const juce::Point<float> at(c.x, c.top + KNOB_AT);
@@ -1032,7 +1118,7 @@ void Panel::buildEdit()
             add<Key>(edit, *this, cap, [this] { proc.panic(); }, nullptr);
             continue;
         }
-        add<Readout>(edit, *this, juce::Rectangle<float>(c.x - 8.2f, c.top + READ_AT, 16.4f, READ_H), p);
+        add<Readout>(edit, *this, juce::Rectangle<float>(c.x - READ_W * 0.5f, c.top + READ_AT, READ_W, READ_H), p);
         const juce::String id = params[p]->paramID;
         // a two-way switch: lit while it reads ON
         if (params[p]->getNumSteps() == 2) {

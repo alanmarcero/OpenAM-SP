@@ -626,6 +626,57 @@ void drawKnobDot(juce::Graphics &g, juce::Point<float> c, KnobSize size, float p
     g.fillEllipse(juce::Rectangle<float>(dia, dia).withCentre(p));
 }
 
+void drawSliderTrack(juce::Graphics &g, juce::Rectangle<float> track)
+{
+    using namespace juce;
+    const float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
+    const float cx = track.getCentreX();
+    Path ticks, bold;
+    for (int i = 0; i < 11; i++) {
+        const float y = track.getY() + track.getHeight() * (float)i / 10.0f;
+        const bool major = i == 0 || i == 5 || i == 10;
+        const float xOut = major ? 4.7f : 3.9f;
+        auto &p = major ? bold : ticks;
+        p.startNewSubPath(cx - xOut, y);
+        p.lineTo(cx - 2.1f, y);
+        p.startNewSubPath(cx + 2.1f, y);
+        p.lineTo(cx + xOut, y);
+    }
+    strokePrint(g, ticks, 0.3f, col::ink.withAlpha(0.75f));
+    strokePrint(g, bold, 0.42f, col::ink);
+
+    const auto slot = snapped(Rectangle<float>(cx - 0.85f, track.getY() - 0.8f, 1.7f, track.getHeight() + 1.6f), sc);
+    g.setColour(recessColour);
+    g.fillRoundedRectangle(slot, 0.75f);
+    g.setGradientFill(ColourGradient(Colours::transparentWhite, slot.getCentreX(), slot.getY(),
+                                     Colours::white.withAlpha(0.12f), slot.getRight(), slot.getBottom(), false));
+    g.drawRoundedRectangle(slot.reduced(0.1f), 0.65f, 0.2f);
+}
+
+void drawSliderCap(juce::Graphics &g, juce::Rectangle<float> track, float pos)
+{
+    using namespace juce;
+    const float y = track.getBottom() - jlimit(0.0f, 1.0f, pos) * track.getHeight();
+    const auto cap = Rectangle<float>(8.4f, 4.4f).withCentre({track.getCentreX(), y});
+    g.setColour(Colours::black.withAlpha(0.6f));
+    g.fillRoundedRectangle(cap.translated(0.35f, 0.55f), 0.75f);
+
+    g.setColour(Colour(0xff141416));
+    g.fillRoundedRectangle(cap, 0.7f);
+    const auto body = cap.reduced(0.35f);
+    ColourGradient sheen(Colour(0xff4c4c50), 0.0f, body.getY(), Colour(0xff1e1e21), 0.0f, body.getBottom(), false);
+    sheen.addColour(0.45, Colour(0xff2c2c30));
+    sheen.addColour(0.55, Colour(0xff1b1b1e));
+    g.setGradientFill(sheen);
+    g.fillRoundedRectangle(body, 0.45f);
+    g.setColour(Colours::white.withAlpha(0.22f));
+    g.fillRect(Rectangle<float>(body.getX() + 0.4f, body.getY() + 0.1f, body.getWidth() - 0.8f, 0.25f));
+    g.setColour(Colours::black.withAlpha(0.55f));
+    g.fillRect(Rectangle<float>(body.getX() + 0.6f, y + 0.15f, body.getWidth() - 1.2f, 0.35f));
+    g.setColour(Colour(0xfff2f2f0));
+    g.fillRoundedRectangle(Rectangle<float>(body.getX() + 0.6f, y - 0.3f, body.getWidth() - 1.2f, 0.55f), 0.2f);
+}
+
 // ----------------------------------------------------------------------------------------- buttons and LEDs
 void drawRecess(juce::Graphics &g, juce::Rectangle<float> cap)
 {

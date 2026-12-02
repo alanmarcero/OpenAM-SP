@@ -38,6 +38,7 @@ static const char *const PRIORITY_G[] = {"LOW", "HIGH", "LAST"};
 static const char *const VOICES[NVOICES] = {"MONO", "4 VOICES", "8 VOICES", "12 VOICES", "16 VOICES", "20 VOICES",
                                             "24 VOICES"};
 static const char *const QUALITY[] = {"ECO", "HIGH"};
+static const char *const UNISON_MODE[] = {"OFF", "MONO", "POLY"};
 
 #define KNOB(id, name, def) {id, name, 0, 4095, def, K_NUM, nullptr}
 #define C(id, name, n, def, list) {id, name, 0, (n) - 1, def, K_CHOICE, list}
@@ -105,6 +106,11 @@ const ParamDef PARAMS[NPARAM] = {
     C("output", "Output", 2, 1, ONOFF),
     C("voices", "Voices", NVOICES, 0, VOICES),
     C("quality", "Quality", 2, 1, QUALITY),
+    KNOB("hpf", "High Pass", 0),
+    C("unison", "Unison", 3, UN_OFF, UNISON_MODE),
+    {"unison_voices", "Unison Voices", 2, 24, 4, K_NUM, nullptr},
+    {"unison_detune", "Unison Detune", 0, 50, 11, K_CENTS, nullptr},
+    {"unison_spread", "Unison Spread", 0, 100, 0, K_PERCENT, nullptr},
 };
 
 static const uint8_t OFF_ON[] = {0, 64};
@@ -139,6 +145,7 @@ const CcDef CC_MAP[NPARAM] = {
     STEPS(117, STEP43, 3), STEPS(118, STEP43, 3),
     STEPS(90, OFF_ON, 2), STEPS(91, OFF_ON, 2), NO_CC, NO_CC, NO_CC, NO_CC, STEPS(102, OFF_ON, 2), NO_CC,
     NO_CC, NO_CC, NO_CC, NO_CC, NO_CC, NO_CC,
+    NO_CC, NO_CC, NO_CC, NO_CC, NO_CC,
 };
 
 void paramText(int p, int v, char *out, int n)
@@ -152,7 +159,8 @@ void paramText(int p, int v, char *out, int n)
     case K_SIGNED: std::snprintf(out, (size_t)n, v > 0 ? "+%d" : "%d", v); break;
     case K_CHOICE: std::snprintf(out, (size_t)n, "%s", d.choice[std::clamp(v, d.lo, d.hi)]); break;
     case K_BPM: std::snprintf(out, (size_t)n, "%d BPM", v); break;
-    case K_CENTS: std::snprintf(out, (size_t)n, v > 0 ? "+%d CT" : "%d CT", v); break;
+    case K_CENTS: std::snprintf(out, (size_t)n, v > 0 && d.lo < 0 ? "+%d CT" : "%d CT", v); break;
+    case K_PERCENT: std::snprintf(out, (size_t)n, "%d%%", v); break;
     case K_NUM:
     default: std::snprintf(out, (size_t)n, "%d", v);
     }
@@ -161,6 +169,7 @@ void paramText(int p, int v, char *out, int n)
 // The manual gives each range's ends. The curves are estimates until recordings calibrate them (docs/hardware/).
 float lfoHz(int v) { return 0.2f * std::pow(2500.0f, (float)v / 4095.0f); }          // 0.2 to 500 Hz, 6 Hz at 11 o'clock
 float cutoffHz(int v) { return 20.0f * std::pow(800.0f, (float)v / 4095.0f); }       // 20 Hz to 16 kHz
+float hpfHz(int v) { return 20.0f * std::pow(200.0f, (float)v / 4095.0f); }          // 20 Hz to 4 kHz
 float egSeconds(int v) { return 0.001f * std::pow(10000.0f, (float)v / 4095.0f); }   // 1 ms to 10 s
 float glideSeconds(int v) { return 0.0005f * std::pow(2000.0f, (float)v / 4095.0f); } // the lag's time constant; ~5 s over 9 octaves at the top
 float osc2Semitones(int v) { return ((float)v / 4095.0f * 2.0f - 1.0f) * 7.0f; }       // exactly -7 to +7 (the unit calibrates its ends)
@@ -192,6 +201,13 @@ void paramUnits(int p, int v, char *out, int n)
     switch (p) {
     case P_MOD_RATE: hzText(lfoHz(v), out, n); return;
     case P_CUTOFF: hzText(cutoffHz(v), out, n); return;
+    case P_HPF:
+        if (v == 0) {
+            std::snprintf(out, (size_t)n, "OFF");
+            return;
+        }
+        hzText(hpfHz(v), out, n);
+        return;
     case P_FLT_A: case P_FLT_D: case P_FLT_R: case P_VOL_A: case P_VOL_D: case P_VOL_R:
         secondsText(egSeconds(v), out, n);
         return;

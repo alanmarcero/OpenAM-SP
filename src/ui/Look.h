@@ -89,6 +89,9 @@ struct Sprite
 };
 Sprite renderKnob(KnobSize, juce::Point<float> c, float sc);
 void drawKnobDot(juce::Graphics &, juce::Point<float> c, KnobSize, float pos);
+// A vertical slider's recessed track + tick scale (static panel art) and brushed metallic cap at pos 0..1.
+void drawSliderTrack(juce::Graphics &, juce::Rectangle<float> track);
+void drawSliderCap(juce::Graphics &, juce::Rectangle<float> track, float pos);
 
 // A button's black recess round its cap (with the panel), and the cap, unlit or lit. Held down, the cap moves by
 // PRESS.

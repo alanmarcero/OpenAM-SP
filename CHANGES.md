@@ -4,6 +4,11 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.2.0
+- Variable unison (2 to 24 voices) with OFF, MONO and POLY modes, live unison voice count updates, detune (0 to 50 cents half-spread), alternating constant-power stereo pan spread (0 to 100%), RMS gain compensation and whole-note group stealing over a 96-voice pool.
+- Per-voice 12 dB/oct Butterworth high-pass filter (20 Hz to 4 kHz, bypassed at 0) as a vertical slider in the EDIT page's FILTER section; resets to 0 on preset load and MIDI program change while restoring saved DAW project state.
+- Dedicated UNISON section on the EDIT page with MIDI CC mapping and LCD readout support for all new controls.
+
 ## 0.1.0
 The first version, built on KONSEQUENT 73 (swtdr34mz).
 

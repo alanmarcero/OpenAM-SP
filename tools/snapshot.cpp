@@ -80,13 +80,17 @@ int main(int argc, char **argv)
         }
         check(peak > 0.01f && peak < 1.6f, "the preset sounds through processBlock");
         juce::MemoryBlock st;
+        proc.setValue(P_HPF, 2048);
         proc.getStateInformation(st);
         const Program before = proc.currentProgram();
         proc.setCurrentProgram(prog + 1);
+        check(proc.value(P_HPF) == 0, "loading a preset resets HPF to 0");
         proc.setStateInformation(st.getData(), (int)st.getSize());
         const Program after = proc.currentProgram();
-        check(proc.getCurrentProgram() == prog && std::memcmp(before.raw.b, after.raw.b, SP_PRESET_SIZE) == 0,
-              "the state brings the preset back byte for byte");
+        check(proc.getCurrentProgram() == prog && std::memcmp(before.raw.b, after.raw.b, SP_PRESET_SIZE) == 0
+                  && proc.value(P_HPF) == 2048,
+              "the state brings the preset and HPF back byte for byte");
+        proc.setValue(P_HPF, 0);
     }
     {
         // CC 74 is OSC 1 OCTAVE on the unit's chart. A right-click mapping takes it away.
@@ -117,13 +121,15 @@ int main(int argc, char **argv)
     }
     {
         proc.setCurrentProgram(0);
+        proc.setValue(P_HPF, 1800);
         block({});
         juce::MidiBuffer m;
         m.addEvent(juce::MidiMessage::programChange(1, 5), 0);
         block(m);
         juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
-        check(proc.getCurrentProgram() == 5 && proc.getProgramName(5).startsWith("05 ") && !proc.edited(),
-              "program change 5 selects preset 05; the host's program and parameters follow");
+        check(proc.getCurrentProgram() == 5 && proc.getProgramName(5).startsWith("05 ") && !proc.edited()
+                  && proc.value(P_HPF) == 0,
+              "program change 5 selects preset 05; the host's program, parameters and HPF reset follow");
     }
     {
         Program p = proc.currentProgram();
@@ -228,7 +234,7 @@ int main(int argc, char **argv)
         std::printf("  %d keys clicked: %d changed their parameter\n", tally["key"].n, tally["key"].moved);
         std::printf("  %d FRONT section buttons clicked: %d put their parameter on the section's knob\n", tally["select"].n,
                     tally["select"].moved);
-        check(tally["knob"].n == 51 && tally["knob"].moved == 51, "every knob moves its parameter (2 on FRONT, 49 on EDIT)");
+        check(tally["knob"].n == 56 && tally["knob"].moved == 56, "every knob and slider moves its parameter (2 on FRONT, 54 on EDIT)");
         check(tally["key"].n == 22 && tally["key"].moved == 22, "every switch key changes its parameter (9 on FRONT, 13 on EDIT)");
         check(tally["select"].n == 21 && tally["select"].moved == 21, "every FRONT section button puts its parameter on its section's knob");
         int missing = 0;

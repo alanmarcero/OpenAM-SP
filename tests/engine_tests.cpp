@@ -23,12 +23,24 @@ constexpr float SR = 48000.0f;
 constexpr int MS = (int)SR / 1000;
 constexpr int STEP = 6000;                           // samples in an arp step: 1/8 at 240 BPM
 
-static std::vector<float> play(Engine &engine, int samples)
+static std::pair<std::vector<float>, std::vector<float>> playStereo(Engine &engine, int samples)
 {
     std::vector<float> left(samples), right(samples);
     for (int done = 0; done < samples; done += 64)
         engine.render(left.data() + done, right.data() + done, nullptr, std::min(64, samples - done));
-    return left;
+    return {left, right};
+}
+
+static std::vector<float> play(Engine &engine, int samples)
+{
+    return playStereo(engine, samples).first;
+}
+
+static float rmsIn(const std::vector<float> &signal, int from, int to)
+{
+    double sum = 0.0;
+    for (int i = from; i < to; i++) sum += (double)signal[i] * (double)signal[i];
+    return (float)std::sqrt(sum / (double)std::max(1, to - from));
 }
 
 // The MIDI note from the rising zero crossings in [from, to), or -1 for silence.
@@ -619,6 +631,200 @@ static void testArpOffKeepsHeldNotes()
     CHECK(std::fabs(note - 60.0f) < 0.3f, "ARP off with key 60 held plays %.2f, not 60", note);
 }
 
+static void testUnisonMonoVoicesAndLiveChange()
+{
+    Engine engine;
+    engine.setParam(P_UNISON, UN_MONO);
+    engine.setParam(P_UNISON_VOICES, 2);
+    engine.setParam(P_UNISON_DETUNE, 15);
+    cleanTone(engine);
+
+    engine.noteOn(60, 100);
+    play(engine, 30 * MS);
+    const int v2 = engine.voicesSounding();
+
+    engine.setParam(P_UNISON_VOICES, 8);
+    play(engine, 30 * MS);
+    const int v8 = engine.voicesSounding();
+
+    engine.setParam(P_UNISON_VOICES, 24);
+    const std::vector<float> big = play(engine, 60 * MS);
+    const int v24 = engine.voicesSounding();
+    const auto [lo, hi] = std::minmax_element(big.begin(), big.end());
+    const float peak24 = std::max(-*lo, *hi);
+
+    engine.setParam(P_UNISON_VOICES, 4);
+    play(engine, 50 * MS);
+    const int v4 = engine.voicesSounding();
+
+    engine.noteOff(60);
+    play(engine, 50 * MS);
+    const int v0 = engine.voicesSounding();
+
+    CHECK(v2 == 2 && v8 == 8 && v24 == 24 && v4 == 4 && v0 == 0,
+          "mono unison live voice counts: %d, %d, %d, %d, %d (expected 2, 8, 24, 4, 0)", v2, v8, v24, v4, v0);
+    CHECK(std::isfinite(peak24) && peak24 > 0.1f && peak24 < 3.0f, "24-voice unison peak %.2f out of bounds", peak24);
+}
+
+static void testUnisonDetuneEffect()
+{
+    auto renderDetune = [](int detune) {
+        Engine engine;
+        engine.setParam(P_UNISON, UN_MONO);
+        engine.setParam(P_UNISON_VOICES, 4);
+        engine.setParam(P_UNISON_DETUNE, detune);
+        cleanTone(engine);
+        engine.noteOn(60, 100);
+        return play(engine, 250 * MS);
+    };
+    const std::vector<float> zero = renderDetune(0);
+    const std::vector<float> wide = renderDetune(25);
+    double diff = 0.0;
+    for (size_t i = 0; i < zero.size(); i++) {
+        const double d = (double)zero[i] - (double)wide[i];
+        diff += d * d;
+    }
+    const float rmsDiff = (float)std::sqrt(diff / (double)zero.size());
+    CHECK(rmsDiff > 0.05f, "unison detune 0 vs 25 ct RMS diff is %.4f (expected > 0.05)", rmsDiff);
+}
+
+static void testUnisonPolyChordsAndPartialRelease()
+{
+    Engine engine;
+    // Leave P_VOICES at MONO (0) to verify POLY unison still plays chords immediately.
+    engine.setParam(P_VOICES, 0);
+    engine.setParam(P_UNISON, UN_POLY);
+    engine.setParam(P_UNISON_VOICES, 4);
+    engine.setParam(P_UNISON_DETUNE, 12);
+    cleanTone(engine);
+
+    engine.noteOn(60, 100);
+    engine.noteOn(64, 100);
+    engine.noteOn(67, 100);
+    play(engine, 30 * MS);
+    const int chord = engine.voicesSounding();
+
+    engine.noteOff(64);
+    play(engine, 50 * MS);
+    const int partial = engine.voicesSounding();
+
+    engine.noteOff(60);
+    engine.noteOff(67);
+    play(engine, 50 * MS);
+    const int done = engine.voicesSounding();
+
+    CHECK(chord == 12 && partial == 8 && done == 0,
+          "poly unison chord/partial/release: %d, %d, %d (expected 12, 8, 0)", chord, partial, done);
+}
+
+static void testUnisonPolyStealingAt24Voices()
+{
+    Engine engine;
+    engine.setParam(P_VOICES, 0);
+    engine.setParam(P_UNISON, UN_POLY);
+    engine.setParam(P_UNISON_VOICES, 24);
+    cleanTone(engine);
+
+    for (int note : {48, 52, 55, 60}) engine.noteOn(note, 100);
+    play(engine, 20 * MS);
+    const int fourNotes = engine.voicesSounding();
+
+    engine.noteOn(64, 100);
+    play(engine, 20 * MS);
+    const int fiveNotes = engine.voicesSounding();
+
+    engine.noteOff(64);
+    play(engine, 40 * MS);
+    const int replayed = engine.voicesSounding();
+
+    for (int note : {48, 52, 55, 60}) engine.noteOff(note);
+    play(engine, 50 * MS);
+    const int done = engine.voicesSounding();
+
+    CHECK(fourNotes == 96 && fiveNotes == 96 && replayed == 96 && done == 0,
+          "24v poly unison stealing: %d, %d, %d, %d (expected 96, 96, 96, 0)", fourNotes, fiveNotes, replayed, done);
+}
+
+static void testUnisonPolySustainHold()
+{
+    Engine engine;
+    engine.setParam(P_UNISON, UN_POLY);
+    engine.setParam(P_UNISON_VOICES, 6);
+    cleanTone(engine);
+
+    engine.controller(64, 127);
+    engine.noteOn(60, 100);
+    engine.noteOn(64, 100);
+    engine.noteOff(60);
+    engine.noteOff(64);
+    play(engine, 50 * MS);
+    const int held = engine.voicesSounding();
+
+    engine.controller(64, 0);
+    play(engine, 50 * MS);
+    const int after = engine.voicesSounding();
+
+    CHECK(held == 12 && after == 0, "poly unison sustain: %d held, %d after (expected 12, 0)", held, after);
+}
+
+static void testUnisonStereoSpread()
+{
+    auto renderSpread = [](int spread) {
+        Engine engine;
+        engine.setParam(P_UNISON, UN_MONO);
+        engine.setParam(P_UNISON_VOICES, 6);
+        engine.setParam(P_UNISON_DETUNE, 20);
+        engine.setParam(P_UNISON_SPREAD, spread);
+        cleanTone(engine);
+        engine.noteOn(60, 100);
+        return playStereo(engine, 200 * MS);
+    };
+
+    const auto [mL, mR] = renderSpread(0);
+    float maxMonoDiff = 0.0f;
+    for (size_t i = 0; i < mL.size(); i++) maxMonoDiff = std::max(maxMonoDiff, std::fabs(mL[i] - mR[i]));
+    CHECK(maxMonoDiff < 1e-6f, "unison spread 0%% is not mono (max |L-R| = %.6f)", maxMonoDiff);
+
+    const auto [sL, sR] = renderSpread(100);
+    std::vector<float> mid(sL.size()), side(sL.size());
+    for (size_t i = 0; i < sL.size(); i++) {
+        mid[i] = 0.5f * (sL[i] + sR[i]);
+        side[i] = 0.5f * (sL[i] - sR[i]);
+    }
+    const float rmsL = rmsIn(sL, 20 * MS, 200 * MS);
+    const float rmsR = rmsIn(sR, 20 * MS, 200 * MS);
+    const float rmsMid = rmsIn(mid, 20 * MS, 200 * MS);
+    const float rmsSide = rmsIn(side, 20 * MS, 200 * MS);
+    CHECK(rmsSide > 0.2f * rmsMid, "unison spread 100%% is not wide stereo (side %.4f, mid %.4f)", rmsSide, rmsMid);
+    CHECK(std::fabs(rmsL - rmsR) < 0.25f * std::max(rmsL, rmsR),
+          "unison spread 100%% L/R imbalanced (L %.4f, R %.4f)", rmsL, rmsR);
+}
+
+static void testHpfAttenuationAndReset(const sp_dump_t &bank)
+{
+    auto renderNoteWithHpf = [](int note, int hpf) {
+        Engine engine;
+        engine.setParam(P_HPF, hpf);
+        cleanTone(engine);
+        engine.noteOn(note, 100);
+        const std::vector<float> out = play(engine, 200 * MS);
+        return rmsIn(out, 50 * MS, 200 * MS);
+    };
+    const float lowDry = renderNoteWithHpf(36, 0);
+    const float lowCut = renderNoteWithHpf(36, 3200);
+    CHECK(lowDry > 0.1f && lowCut < 0.12f * lowDry, "HPF low-end cut: dry %.4f, cut %.4f", lowDry, lowCut);
+
+    const float highDry = renderNoteWithHpf(84, 0);
+    const float highPass = renderNoteWithHpf(84, 1000);
+    CHECK(highDry > 0.1f && highPass > 0.9f * highDry, "HPF high-end pass: dry %.4f, passed %.4f", highDry, highPass);
+
+    Engine engine;
+    engine.setParam(P_HPF, 2500);
+    CHECK(engine.param(P_HPF) == 2500, "HPF param did not set to 2500");
+    engine.setPatch(Program{bank.preset[1]});
+    CHECK(engine.param(P_HPF) == 0, "setPatch did not reset HPF to 0 (got %d)", engine.param(P_HPF));
+}
+
 int main(int argc, char **argv)
 {
     const char *path = argc > 1 ? argv[1] : "../presets/Alan-M_Moog_Phatty_Rev1.syx";
@@ -669,6 +875,13 @@ int main(int argc, char **argv)
     testArpGateHalf();
     testArpGateLegato();
     testArpOffKeepsHeldNotes();
+    testUnisonMonoVoicesAndLiveChange();
+    testUnisonDetuneEffect();
+    testUnisonPolyChordsAndPartialRelease();
+    testUnisonPolyStealingAt24Voices();
+    testUnisonPolySustainHold();
+    testUnisonStereoSpread();
+    testHpfAttenuationAndReset(bank);
     std::printf(failures ? "%d FAILED\n" : "engine: all passed\n", failures);
     return failures ? 1 : 0;
 }

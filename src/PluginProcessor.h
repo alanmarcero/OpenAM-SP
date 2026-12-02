@@ -91,7 +91,7 @@ private:
     mutable juce::SpinLock progLock;
     std::vector<Entry> programs;                     // swapped under progLock: a program change reads it
     sp::Program pending, live;
-    std::atomic<bool> pendingSet{false};
+    std::atomic<bool> pendingSet{false}, pendingResetHpf{false};
     // A program change sets the engine at once; the host follows on the message thread.
     std::atomic<int> pcProgram{-1};
     std::atomic<uint32_t> pcSeq{0}, pcDone{0};
@@ -115,7 +115,7 @@ private:
 
     void loadPrograms();
     void applyProgram(const sp::Program &p, bool toHost);
-    void setEngineProgram(const sp::Program &p);
+    void setEngineProgram(const sp::Program &p, bool resetHpf);
     void sendParams();
     void programChange(int pc);
     void handleMidi(const juce::MidiMessage &m);

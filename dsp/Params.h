@@ -20,6 +20,7 @@ constexpr int NDIV = 22;                             // the clock divisions, 1/3
 enum ArpGate { AG_50, AG_100, AG_OVER_100, AG_GLOBAL };
 enum ArpPattern { AP_UP, AP_DOWN, AP_ORDER };
 enum ArpMode { AM_LOOP, AM_BACK_FORTH, AM_ONCE };
+enum UnisonMode { UN_OFF, UN_MONO, UN_POLY };
 constexpr int SCALE_GLOBAL = 32;
 constexpr int NVOICES = 7;
 extern const int POLY_VOICES[NVOICES];               // VOICES: 1 (MONO, the unit) or 4 to 24 in fours
@@ -38,11 +39,12 @@ enum Param {
     // the globals
     P_ARP_ON = NPATCH, P_ARP_LATCH, P_TEMPO, P_ARP_CLOCK_G, P_ARP_DIV_G, P_ARP_GATE_G, P_LFO_SYNC, P_PRIORITY_G,
     P_PRESET_MWHL, P_OCTAVE, P_FINE_TUNE, P_OUTPUT, P_VOICES, P_QUALITY,
+    P_HPF, P_UNISON, P_UNISON_VOICES, P_UNISON_DETUNE, P_UNISON_SPREAD,
     NPARAM
 };
 static_assert(P_ARP_MODE == SP_ARP_MODE && NPATCH == SP_ARP_MODE + 1, "the preset's parameters are the codec's fields");
 
-enum Kind : uint8_t { K_NUM, K_SIGNED, K_CHOICE, K_BPM, K_CENTS };
+enum Kind : uint8_t { K_NUM, K_SIGNED, K_CHOICE, K_BPM, K_CENTS, K_PERCENT };
 
 struct ParamDef {
     const char *id;                                  // the host's id; saved projects use it
@@ -70,6 +72,7 @@ void paramUnits(int p, int v, char *out, int n);
 // The knob tapers for the engine and paramUnits. The curves between the manual's end points are estimates.
 float lfoHz(int v);
 float cutoffHz(int v);
+float hpfHz(int v);
 float egSeconds(int v);
 float glideSeconds(int v);
 float osc2Semitones(int v);

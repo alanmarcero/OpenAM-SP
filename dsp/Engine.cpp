@@ -12,7 +12,11 @@ namespace
 // The control rate. Chunks continue across render calls, so the block size does not change the sound.
 constexpr int CHUNK = 16;
 constexpr int MAX_OS = 4;
+constexpr float PI = 3.14159265f;
 constexpr float TWO_PI = 6.28318531f;
+constexpr float SQRT2 = 1.41421356f;
+constexpr float HPF_K = SQRT2;
+constexpr float HPF_BLEND_END = 80.0f;
 constexpr long NO_STEP = std::numeric_limits<long>::min();
 constexpr float OUTPUT_GAIN = 1.6f;
 // estimate: the drift in semitones per unit of smoothed noise (about 2 cents)
@@ -77,6 +81,24 @@ static inline float randomBipolar(uint32_t &s)
 // estimate: A4 = 440 Hz at 8'
 static inline float noteHz(float note) { return 440.0f * std::exp2((note - 69.0f) / 12.0f); }
 
+static inline float unisonDetuneOffset(int slot, int count)
+{
+    if (count <= 1) return 0.0f;
+    return 2.0f * (float)slot / (float)(count - 1) - 1.0f;
+}
+
+static inline float unisonPanPosition(int slot, int count)
+{
+    if (count <= 1) return 0.0f;
+    if ((count & 1) && slot == count / 2) return 0.0f;
+    const int half = count / 2;
+    const bool rightHalf = slot >= count - half;
+    const int k = rightHalf ? (count - 1 - slot) : slot;
+    const float mag = count <= 3 ? 1.0f : 1.0f - (float)k / (float)half;
+    const float baseSign = rightHalf ? 1.0f : -1.0f;
+    return ((k & 1) ? -baseSign : baseSign) * mag;
+}
+
 static inline float halfBandDown(float *x, float *y, const float *c, int taps, float in0, float in1)
 {
     float chain[2] = {in1, in0};
@@ -119,8 +141,17 @@ void Engine::prepare(double sr)
 {
     sampleRate = (float)sr;
     std::copy(P, P + NPATCH, knob);
+    hpfSmooth = (float)P[P_HPF];
+    unisonDetuneSmooth = (float)P[P_UNISON_DETUNE];
+    unisonSpreadSmooth = (float)P[P_UNISON_SPREAD];
     chunkPos = 0;
     panic();
+}
+
+void Engine::setPatch(const Program &p)
+{
+    for (int i = 0; i < NPATCH; i++) setParam(i, programValue(p, i));
+    setParam(P_HPF, 0);
 }
 
 void Engine::setParam(int p, int v)
@@ -128,7 +159,9 @@ void Engine::setParam(int p, int v)
     const int value = std::clamp(v, PARAMS[p].lo, PARAMS[p].hi);
     if (value == P[p]) return;
     P[p] = value;
-    if (p == P_VOICES) allOff();
+    if (p == P_VOICES && P[P_UNISON] != UN_MONO) allOff();
+    if (p == P_UNISON) allOff();
+    if (p == P_UNISON_VOICES && P[P_UNISON] == UN_MONO) resizeMonoUnison(value);
     // The decimators' state belongs to the old oversampling factor.
     if (p == P_QUALITY)
         for (Voice &voice : voices) voice.hb[0] = voice.hb[1] = HalfBand();
@@ -139,6 +172,7 @@ void Engine::setParam(int p, int v)
     for (Voice &voice : voices) voice.gate = false;
     nstolen = 0;
     arpVoice = -1;
+    arpGroup = 0;
     // ARP on: the pattern starts at once with the held keys.
     if (value) {
         narp = (int)(std::copy(keys, keys + nkeys, arpNotes) - arpNotes);
@@ -147,7 +181,7 @@ void Engine::setParam(int p, int v)
     }
 
     // ARP off: the keys still held sound again.
-    if (POLY_VOICES[P[P_VOICES]] == 1) {
+    if (isMonoMode()) {
         monoFollow(false);
         return;
     }
@@ -184,12 +218,189 @@ void Engine::play(Voice &v, int note, int velocity, bool legato, int gateMode)
     v.gate = true;
 }
 
-// MONO: the voice plays the held key that the priority picks.
+bool Engine::isMonoMode() const
+{
+    if (P[P_UNISON] == UN_MONO) return true;
+    return P[P_UNISON] == UN_OFF && POLY_VOICES[P[P_VOICES]] == 1;
+}
+
+int Engine::polyUnisonMaxNotes() const
+{
+    const int u = P[P_UNISON_VOICES];
+    const int polyCap = POLY_VOICES[P[P_VOICES]] > 1 ? POLY_VOICES[P[P_VOICES]] : MAX_VOICES;
+    return std::max(1, std::min(polyCap, VOICE_POOL / u));
+}
+
+int Engine::countGatedGroups() const
+{
+    int count = 0;
+    for (int i = 0; i < VOICE_POOL; i++) {
+        const uint32_t gid = voices[i].groupId;
+        if (!voices[i].gate || gid == 0) continue;
+        bool seen = false;
+        for (int j = 0; j < i; j++)
+            if (voices[j].gate && voices[j].groupId == gid) seen = true;
+        if (!seen) count++;
+    }
+    return count;
+}
+
+uint32_t Engine::oldestGroup(bool gatedOnly) const
+{
+    uint32_t oldest = 0;
+    for (const Voice &v : voices) {
+        if (v.groupId == 0) continue;
+        if (gatedOnly && !v.gate) continue;
+        if (!gatedOnly && (v.gate || v.env[1].stage == ST_IDLE)) continue;
+        if (oldest == 0 || v.groupId < oldest) oldest = v.groupId;
+    }
+    return oldest;
+}
+
+void Engine::stealGroup(uint32_t gid, bool recordStolen, int *slots, bool *wasGated, int &found, int needed)
+{
+    bool recorded = false;
+    for (int i = 0; i < VOICE_POOL; i++) {
+        Voice &v = voices[i];
+        if (v.groupId != gid) continue;
+        const bool gated = v.gate;
+        if (recordStolen && gated && !recorded && nstolen < NKEYS) {
+            stolen[nstolen++] = v.note;
+            recorded = true;
+        }
+        v.gate = false;
+        v.groupId = 0;
+        if (found < needed) {
+            slots[found] = i;
+            wasGated[found] = gated;
+            found++;
+        }
+    }
+}
+
+void Engine::releaseGroup(uint32_t gid)
+{
+    if (gid == 0) return;
+    for (Voice &v : voices)
+        if (v.groupId == gid) v.gate = false;
+}
+
+void Engine::startMonoUnisonStack(int note, int velocity, bool legato, int gateMode)
+{
+    const int u = P[P_UNISON_VOICES];
+    const uint32_t gid = ++nextGroupId;
+    for (int s = 0; s < u; s++) {
+        Voice &v = voices[s];
+        v.uniSlot = s;
+        v.uniCount = u;
+        v.groupId = gid;
+        if (!legato && v.env[1].stage == ST_IDLE && u > 1) {
+            v.ph1 = std::fmod(0.618034f * (float)s, 1.0f);
+            v.ph2 = std::fmod(0.381966f * (float)s, 1.0f);
+        }
+        play(v, note, velocity, legato, gateMode);
+    }
+    for (int s = u; s < MAX_VOICES; s++) voices[s].gate = false;
+}
+
+void Engine::resizeMonoUnison(int newU)
+{
+    if (nkeys == 0 || !voices[0].gate) return;
+    const Voice &lead = voices[0];
+    const int oldU = std::clamp(lead.uniCount, 1, MAX_VOICES);
+    for (int s = 0; s < newU; s++) {
+        Voice &v = voices[s];
+        v.uniSlot = s;
+        v.uniCount = newU;
+        if (s < oldU) continue;
+        const bool wasIdle = v.env[1].stage == ST_IDLE;
+        v.note = lead.note;
+        v.velocity = lead.velocity;
+        v.gate = true;
+        v.groupId = lead.groupId;
+        v.pitch = lead.pitch;
+        v.vel = lead.vel;
+        v.env[0] = lead.env[0];
+        v.env[1] = lead.env[1];
+        v.cutFrom = lead.cutFrom;
+        v.cutTo = lead.cutTo;
+        v.egFrom = lead.egFrom;
+        v.egTo = lead.egTo;
+        v.ampFrom = lead.ampFrom;
+        v.ampTo = lead.ampTo;
+        if (!wasIdle) continue;
+        v.ph1 = std::fmod(0.618034f * (float)s, 1.0f);
+        v.ph2 = std::fmod(0.381966f * (float)s, 1.0f);
+        v.dcx = v.dcy = v.hpfIc1 = v.hpfIc2 = 0.0f;
+        for (int k = 0; k < 4; k++) v.y[k] = v.ty[k] = 0.0f;
+        v.fbz = 0.0f;
+        v.hb[0] = v.hb[1] = HalfBand();
+    }
+    for (int s = newU; s < MAX_VOICES; s++) voices[s].gate = false;
+}
+
+uint32_t Engine::startPolyUnisonNote(int note, int velocity, bool legato, int gateMode)
+{
+    const int u = P[P_UNISON_VOICES];
+    const int maxNotes = polyUnisonMaxNotes();
+    int slots[MAX_VOICES];
+    bool wasGated[MAX_VOICES];
+    int found = 0;
+
+    while (countGatedGroups() >= maxNotes) {
+        const uint32_t gid = oldestGroup(true);
+        if (gid == 0) break;
+        stealGroup(gid, true, slots, wasGated, found, u);
+    }
+    auto taken = [&](int idx) { return std::find(slots, slots + found, idx) != slots + found; };
+    for (int i = 0; i < VOICE_POOL && found < u; i++) {
+        if (voices[i].gate || voices[i].env[1].stage != ST_IDLE || taken(i)) continue;
+        slots[found] = i;
+        wasGated[found] = false;
+        found++;
+    }
+    while (found < u) {
+        const uint32_t rel = oldestGroup(false);
+        if (rel != 0) {
+            stealGroup(rel, false, slots, wasGated, found, u);
+            continue;
+        }
+        int loose = -1;
+        for (int i = 0; i < VOICE_POOL; i++) {
+            if (voices[i].gate || voices[i].env[1].stage == ST_IDLE || taken(i)) continue;
+            if (loose < 0 || voices[i].env[1].level < voices[loose].env[1].level) loose = i;
+        }
+        if (loose >= 0) {
+            slots[found] = loose;
+            wasGated[found] = false;
+            found++;
+            continue;
+        }
+        const uint32_t gated = oldestGroup(true);
+        if (gated == 0) break;
+        stealGroup(gated, true, slots, wasGated, found, u);
+    }
+
+    const uint32_t gid = ++nextGroupId;
+    for (int s = 0; s < found; s++) {
+        Voice &v = voices[slots[s]];
+        v.uniSlot = s;
+        v.uniCount = found;
+        v.groupId = gid;
+        if (v.env[1].stage == ST_IDLE && found > 1) {
+            v.ph1 = std::fmod(0.618034f * (float)s, 1.0f);
+            v.ph2 = std::fmod(0.381966f * (float)s, 1.0f);
+        }
+        play(v, note, velocity, legato || wasGated[s], gateMode);
+    }
+    return gid;
+}
+
+// MONO: the voice (or unison stack) plays the held key that the priority picks.
 void Engine::monoFollow(bool legato)
 {
-    Voice &v = voices[0];
     if (nkeys == 0) {
-        v.gate = false;
+        for (int s = 0; s < MAX_VOICES; s++) voices[s].gate = false;
         return;
     }
     const int priority = P[P_KB_PRIORITY] == PR_GLOBAL ? P[P_PRIORITY_G] + PR_LOW : P[P_KB_PRIORITY];
@@ -197,7 +408,16 @@ void Engine::monoFollow(bool legato)
     const Key *pick = keys + nkeys - 1;
     if (priority == PR_LOW) pick = std::min_element(keys, keys + nkeys, lower);
     if (priority == PR_HIGH) pick = std::max_element(keys, keys + nkeys, lower);
+    if (P[P_UNISON] == UN_MONO) {
+        if (voices[0].gate && voices[0].note == pick->note && voices[0].uniCount == P[P_UNISON_VOICES]) return;
+        startMonoUnisonStack(pick->note, pick->velocity, legato, P[P_GATE]);
+        return;
+    }
+    Voice &v = voices[0];
     if (v.gate && v.note == pick->note) return;
+    v.uniSlot = 0;
+    v.uniCount = 1;
+    v.groupId = 0;
     play(v, pick->note, pick->velocity, legato, P[P_GATE]);
 }
 
@@ -217,8 +437,12 @@ void Engine::noteOn(int note, int velocity)
             arpNotes[narp++] = keys[nkeys - 1];
         return;
     }
-    if (POLY_VOICES[P[P_VOICES]] == 1) {
+    if (isMonoMode()) {
         monoFollow(wasHeld);
+        return;
+    }
+    if (P[P_UNISON] == UN_POLY) {
+        startPolyUnisonNote(note, velocity, false, P[P_GATE]);
         return;
     }
 
@@ -226,6 +450,9 @@ void Engine::noteOn(int note, int velocity)
     Voice &v = voices[nextVoice];
     nextVoice = (nextVoice + 1) % POLY_VOICES[P[P_VOICES]];
     if (v.gate) stolen[nstolen++] = v.note;
+    v.uniSlot = 0;
+    v.uniCount = 1;
+    v.groupId = 0;
     play(v, note, velocity, v.gate, P[P_GATE]);
 }
 
@@ -251,15 +478,49 @@ void Engine::release(int note)
         if (!P[P_ARP_LATCH]) narp = (int)(std::remove_if(arpNotes, arpNotes + narp, isNote) - arpNotes);
         return;
     }
-    if (POLY_VOICES[P[P_VOICES]] == 1) {
+    if (isMonoMode()) {
         monoFollow(true);
         return;
     }
 
-    // POLY: a freed voice takes the key that lost its voice last.
+    // POLY / POLY UNISON: a freed voice (or unison group) takes the key that lost its voice last.
     const int waiting = nstolen;
     nstolen = (int)(std::remove(stolen, stolen + nstolen, note) - stolen);
     if (nstolen < waiting) return;
+    if (P[P_UNISON] == UN_POLY) {
+        int matched[MAX_VOICES];
+        int nmatch = 0;
+        for (int i = 0; i < VOICE_POOL; i++)
+            if (voices[i].gate && voices[i].note == note && nmatch < MAX_VOICES) matched[nmatch++] = i;
+        if (nmatch == 0) return;
+        if (nstolen == 0) {
+            for (int i = 0; i < nmatch; i++) voices[matched[i]].gate = false;
+            return;
+        }
+        const int replay = stolen[--nstolen];
+        const Key *key = std::find_if(keys, keys + nkeys, [replay](const Key &k) { return k.note == replay; });
+        if (key == keys + nkeys) {
+            for (int i = 0; i < nmatch; i++) voices[matched[i]].gate = false;
+            return;
+        }
+        if (nmatch == P[P_UNISON_VOICES]) {
+            const uint32_t gid = ++nextGroupId;
+            for (int s = 0; s < nmatch; s++) {
+                Voice &v = voices[matched[s]];
+                v.uniSlot = s;
+                v.uniCount = nmatch;
+                v.groupId = gid;
+                play(v, replay, key->velocity, true, P[P_GATE]);
+            }
+            return;
+        }
+        for (int i = 0; i < nmatch; i++) {
+            voices[matched[i]].gate = false;
+            voices[matched[i]].groupId = 0;
+        }
+        startPolyUnisonNote(replay, key->velocity, true, P[P_GATE]);
+        return;
+    }
     Voice *v = std::find_if(voices, voices + MAX_VOICES, [note](const Voice &x) { return x.gate && x.note == note; });
     if (v == voices + MAX_VOICES) return;
     if (nstolen == 0) {
@@ -328,14 +589,16 @@ void Engine::allOff()
     nkeys = nstolen = narp = 0;
     nextVoice = 0;
     arpVoice = -1;
+    arpGroup = 0;
     for (Voice &v : voices) v.gate = false;
 }
 
 void Engine::panic()
 {
     allOff();
+    nextGroupId = 0;
     // Each voice has its own seed and LFO phase, so the POLY voices do not move together.
-    for (int i = 0; i < MAX_VOICES; i++) {
+    for (int i = 0; i < VOICE_POOL; i++) {
         voices[i] = Voice();
         voices[i].seed = 0x2545F491u + 0x9E3779B9u * (uint32_t)i;
         voices[i].lfoPhase = std::fmod(0.618034f * (float)i, 1.0f);
@@ -359,6 +622,18 @@ void Engine::render(float *L, float *R, const float *ext, int n)
             // KONSEQUENT 73 smooths the knobs over 4 ms, so a CC's step does not click.
             const float smooth = 1.0f - std::exp(-chunkSeconds / 0.004f);
             for (int p = 0; p < NPATCH; p++) knob[p] += ((float)P[p] - knob[p]) * smooth;
+            hpfSmooth += ((float)P[P_HPF] - hpfSmooth) * smooth;
+            unisonDetuneSmooth += ((float)P[P_UNISON_DETUNE] - unisonDetuneSmooth) * smooth;
+            unisonSpreadSmooth += ((float)P[P_UNISON_SPREAD] - unisonSpreadSmooth) * smooth;
+            hpfActive = P[P_HPF] > 0 || hpfSmooth >= 1e-4f;
+            if (hpfActive) {
+                const float fc = std::min(20.0f * std::pow(200.0f, hpfSmooth / 4095.0f), 0.45f * sampleRate);
+                const float gHpf = std::tan(PI * fc / sampleRate);
+                hpfA1 = 1.0f / (1.0f + gHpf * (gHpf + HPF_K));
+                hpfA2 = gHpf * hpfA1;
+                hpfA3 = gHpf * hpfA2;
+                hpfMix = std::min(1.0f, hpfSmooth / HPF_BLEND_END);
+            }
 
             // ARP: INT runs at TEMPO. MIDI follows the host and runs only while the host plays.
             const double ppq = hostPpq + hostSamples * hostBpm / 60.0 / sampleRate;
@@ -374,6 +649,7 @@ void Engine::render(float *L, float *R, const float *ext, int n)
             if (P[P_ARP_ON] && !arpRuns) {
                 for (Voice &v : voices) v.gate = false;
                 arpVoice = -1;
+                arpGroup = 0;
             }
             const int gateLength = P[P_ARP_GATE] == AG_GLOBAL ? P[P_ARP_GATE_G] : P[P_ARP_GATE];
             const double stepBeats = DIV_BEATS[P[P_ARP_DIV] == NDIV ? P[P_ARP_DIV_G] : P[P_ARP_DIV]];
@@ -396,23 +672,44 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 if (mode == AM_BACK_FORTH) arpIndex = std::clamp(arpIndex, 0, total - 1);
                 arpDone = arpIndex >= total;
                 // At 100% the gate ends just before the next step, so the next note starts the EGs again.
-                if (gateLength == AG_100 && arpVoice >= 0) voices[arpVoice].gate = false;
+                if (gateLength == AG_100) {
+                    if (P[P_UNISON] == UN_OFF && arpVoice >= 0) voices[arpVoice].gate = false;
+                    if (P[P_UNISON] != UN_OFF) releaseGroup(arpGroup);
+                }
                 if (!arpDone) {
                     const int at = P[P_ARP_PATTERN] == AP_DOWN ? total - 1 - arpIndex : arpIndex;
                     const Key &key = order[at % narp];
                     const int octave = (P[P_ARP_OCTAVES] < 0 ? -12 : 12) * (at / narp);
                     // Past 100% the gate stays on, so only the pitch steps.
                     const int gateMode = gateLength == AG_OVER_100 ? GT_LEGATO_ON : P[P_GATE];
-                    Voice &v = voices[nextVoice];
-                    arpVoice = nextVoice;
-                    nextVoice = (nextVoice + 1) % POLY_VOICES[P[P_VOICES]];
-                    play(v, std::clamp(key.note + octave, 0, 127), key.velocity, v.gate, gateMode);
+                    const int arpNote = std::clamp(key.note + octave, 0, 127);
+                    if (P[P_UNISON] == UN_OFF) {
+                        Voice &v = voices[nextVoice];
+                        arpVoice = nextVoice;
+                        nextVoice = (nextVoice + 1) % POLY_VOICES[P[P_VOICES]];
+                        v.uniSlot = 0;
+                        v.uniCount = 1;
+                        v.groupId = 0;
+                        play(v, arpNote, key.velocity, v.gate, gateMode);
+                    }
+                    if (P[P_UNISON] == UN_MONO) {
+                        startMonoUnisonStack(arpNote, key.velocity, voices[0].gate, gateMode);
+                        arpGroup = voices[0].groupId;
+                    }
+                    if (P[P_UNISON] == UN_POLY)
+                        arpGroup = startPolyUnisonNote(arpNote, key.velocity, false, gateMode);
                     arpGateOff = arpAt + 0.5 * stepBeats;
                 }
             }
-            if (arpRuns && gateLength == AG_50 && arpVoice >= 0 && arpAt >= arpGateOff) {
-                voices[arpVoice].gate = false;
-                arpVoice = -1;
+            if (arpRuns && gateLength == AG_50 && arpAt >= arpGateOff) {
+                if (P[P_UNISON] == UN_OFF && arpVoice >= 0) {
+                    voices[arpVoice].gate = false;
+                    arpVoice = -1;
+                }
+                if (P[P_UNISON] != UN_OFF && arpGroup != 0) {
+                    releaseGroup(arpGroup);
+                    arpGroup = 0;
+                }
             }
             if (!hostClock) arpPpq += (double)P[P_TEMPO] / 60.0 * chunkSeconds;
 
@@ -438,10 +735,23 @@ void Engine::render(float *L, float *R, const float *ext, int n)
             const float osc2Offset = osc2Semitones(P[P_OSC2_FREQ]);
             // An analog oscillator's pitch drifts slowly, below 0.6 Hz.
             const float driftCoef = TWO_PI * 0.6f * chunkSeconds;
-            for (Voice &v : voices) {
+            const float spread = unisonSpreadSmooth * 0.01f;
+            for (int idx = 0; idx < VOICE_POOL; idx++) {
+                Voice &v = voices[idx];
                 if (lfoLocked) v.lfoPhase = (float)(cycles - std::floor(cycles));
+                const bool wasRunning = v.running;
                 v.running = v.gate || v.env[1].stage != ST_IDLE;
-                if (!v.running) continue;
+                if (!v.running) {
+                    if (idx > 0 && !lfoLocked) {
+                        v.lfoPhase += lfoStep * (float)CHUNK;
+                        if (v.lfoPhase >= 1.0f) {
+                            v.lfoPhase -= std::floor(v.lfoPhase);
+                            v.held = randomBipolar(v.seed);
+                        }
+                    }
+                    if (!hpfActive) v.hpfIc1 = v.hpfIc2 = 0.0f;
+                    continue;
+                }
 
                 v.pitch += ((float)v.note - v.pitch) * glideCoef;
                 v.vel += ((float)v.velocity / 127.0f - v.vel) * velCoef;
@@ -486,7 +796,8 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     d[1] += (d[0] - d[1]) * driftCoef;
                 }
 
-                const float key = v.pitch + transpose;
+                const float uniDetune = unisonDetuneOffset(v.uniSlot, v.uniCount) * unisonDetuneSmooth * 0.01f;
+                const float key = v.pitch + transpose + uniDetune;
                 v.pitch1 = key + 12.0f * (float)(P[P_OSC1_OCT] - OCT_8) + DRIFT * v.drift[0][1];
                 v.pitch2 = key + 12.0f * (float)(P[P_OSC2_OCT] - OCT_8) + osc2Offset + DRIFT * v.drift[1][1];
                 v.cutFrom = v.cutTo;
@@ -497,6 +808,17 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                           velOctaves * v.vel;
                 // estimate: VOLUME VELOCITY at 15 makes the gain follow the velocity fully
                 v.ampTo = v.env[1].level * (1.0f - (float)P[P_VOL_SENS] / 15.0f * (1.0f - v.vel));
+
+                const float rms = v.uniCount > 1 ? 1.0f / std::sqrt((float)v.uniCount) : 1.0f;
+                const float pan = unisonPanPosition(v.uniSlot, v.uniCount) * spread;
+                const float angle = 0.25f * PI * (1.0f + pan);
+                const float gL = v.uniCount > 1 ? SQRT2 * std::cos(angle) * rms : 1.0f;
+                const float gR = v.uniCount > 1 ? SQRT2 * std::sin(angle) * rms : 1.0f;
+                v.gainLFrom = wasRunning ? v.gainLTo : gL;
+                v.gainRFrom = wasRunning ? v.gainRTo : gR;
+                v.gainLTo = gL;
+                v.gainRTo = gR;
+                if (!wasRunning || !hpfActive) v.hpfIc1 = v.hpfIc2 = 0.0f;
             }
         }
 
@@ -536,7 +858,10 @@ void Engine::render(float *L, float *R, const float *ext, int n)
         const float driveComp = std::pow(0.6f / tanhApprox(0.6f * driveGain), 1.4f);
         const int source = P[P_MOD_SRC];
         std::fill(L + done, L + done + len, 0.0f);
-        for (Voice &v : voices) {
+        std::fill(R + done, R + done + len, 0.0f);
+        for (int idx = 0; idx < VOICE_POOL; idx++) {
+            Voice &v = voices[idx];
+            if (!v.running && idx > 0) continue;
             for (int i = 0; i < len; i++) {
                 // The LFO runs in every voice, sounding or not.
                 v.lfoPhase += lfoStep;
@@ -621,12 +946,30 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 const float dc = oversampled[0] - v.dcx + 0.9995f * v.dcy;
                 v.dcx = oversampled[0];
                 v.dcy = dc;
+                float sig = dc;
+                if (hpfActive) {
+                    const float v3 = sig - v.hpfIc2;
+                    const float v1 = hpfA1 * v.hpfIc1 + hpfA2 * v3;
+                    const float v2 = v.hpfIc2 + hpfA2 * v.hpfIc1 + hpfA3 * v3;
+                    v.hpfIc1 = 2.0f * v1 - v.hpfIc1;
+                    v.hpfIc2 = 2.0f * v2 - v.hpfIc2;
+                    if (std::fabs(v.hpfIc1) < 1e-20f) v.hpfIc1 = 0.0f;
+                    if (std::fabs(v.hpfIc2) < 1e-20f) v.hpfIc2 = 0.0f;
+                    const float hp = sig - HPF_K * v1 - v2;
+                    sig += (hp - sig) * hpfMix;
+                }
                 const float amp = v.ampFrom + (v.ampTo - v.ampFrom) * t;
-                L[done + i] += tanhApprox(1.15f * dc * amp) / 1.15f * OUTPUT_GAIN;
+                const float out = tanhApprox(1.15f * sig * amp) / 1.15f * OUTPUT_GAIN;
+                const float gL = v.gainLFrom + (v.gainLTo - v.gainLFrom) * t;
+                const float gR = v.gainRFrom + (v.gainRTo - v.gainRFrom) * t;
+                L[done + i] += out * gL;
+                R[done + i] += out * gR;
             }
         }
-        if (!P[P_OUTPUT]) std::fill(L + done, L + done + len, 0.0f);
-        std::copy(L + done, L + done + len, R + done);
+        if (!P[P_OUTPUT]) {
+            std::fill(L + done, L + done + len, 0.0f);
+            std::fill(R + done, R + done + len, 0.0f);
+        }
         chunkPos = (chunkPos + len) % CHUNK;
         hostSamples += len;
         done += len;
@@ -635,7 +978,7 @@ void Engine::render(float *L, float *R, const float *ext, int n)
 
 int Engine::voicesSounding() const
 {
-    return (int)std::count_if(voices, voices + MAX_VOICES, [](const Voice &v) { return v.env[1].stage != ST_IDLE; });
+    return (int)std::count_if(voices, voices + VOICE_POOL, [](const Voice &v) { return v.env[1].stage != ST_IDLE; });
 }
 
 float Engine::lfoValue() const { return voices[0].lfo; }
