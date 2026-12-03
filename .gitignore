@@ -3,3 +3,4 @@ tests/sysex_test
 build/
 build-tests/
 *.pkg
+.release-repo/

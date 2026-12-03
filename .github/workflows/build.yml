@@ -216,7 +216,8 @@ jobs:
             OpenAMSP-*.pkg
 
       - name: release
-        if: (startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'release' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || inputs.release_tag != ''
+        # Releases publish to OpenAM-SP-releases via ./release.sh.
+        if: false
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
@@ -228,7 +229,7 @@ jobs:
   # a release whose Mac build never got a Mac (GitHub's Macs of that kind all busy): the Mac again, on the other kind
   mac-fallback:
     needs: [plan, build]
-    if: ${{ always() && needs.plan.outputs.mac == 'true' && !inputs.only_mac && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || inputs.release_tag != '') }}
+    if: false # ${{ always() && needs.plan.outputs.mac == 'true' && !inputs.only_mac && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || inputs.release_tag != '') }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
