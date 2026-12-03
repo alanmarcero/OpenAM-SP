@@ -7,7 +7,7 @@ Unofficial: not made, endorsed or supported by Moog Music.
 
 ![OpenAM-SP editor](docs/screenshots/preview.png)
 
-[Download the latest release](https://github.com/alanmarcero/OpenAM-SP/releases/latest) · [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest)
+[Download the latest release](https://github.com/alanmarcero/OpenAM-SP-releases/releases/latest) · [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest)
 
 ## Beta
 
