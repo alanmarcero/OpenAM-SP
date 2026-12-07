@@ -18,6 +18,7 @@ constexpr float BAND_TOP = 10.05f, BAND_BOTTOM = 16.18f, FRAME_BOTTOM = 122.88f,
 constexpr float CAP = 10.5f, ROW1 = 78.85f, ROW2 = 104.75f, BASE1 = 89.6f, BASE2 = 115.8f, LINE2 = 4.5f;
 // An EDIT cell from its row's top: the label's baseline, the knob's centre, the readout's top
 constexpr float CELL_LABEL = 1.95f, LABEL_AT = 3.6f, KNOB_AT = 11.2f, READ_AT = 18.0f, READ_H = 3.8f, CELL_CAP = 8.0f;
+inline bool isMenuTrigger(const juce::MouseEvent &e) { return e.mods.isPopupMenu() || e.mods.isAltDown(); }
 constexpr int PANIC_CELL = -1, ACTIVITY_CELL = -2;
 const juce::Rectangle<float> LCD_BEZEL{33.05f, 27.8f, 64.15f, 17.5f}, LCD_OPENING{34.6f, 29.15f, 61.0f, 14.5f};
 const juce::Point<float> LCD_TEXT{66.28f, 36.8f};
@@ -226,7 +227,7 @@ public:
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
-        right = e.mods.isPopupMenu();
+        right = isMenuTrigger(e);
         startY = e.position.y;
         held = target();
         if (right) {
@@ -275,7 +276,7 @@ public:
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
     {
-        if (e.mods.isPopupMenu())
+        if (isMenuTrigger(e))
             return;
         auto *q = panel.params[target()];
         q->beginChangeGesture();
@@ -309,7 +310,7 @@ public:
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
-        right = e.mods.isPopupMenu();
+        right = isMenuTrigger(e);
         startY = e.position.y;
         if (right) {
             panel.proc.midiCc.showMenu(panel.params[p]->paramID, *this);
@@ -349,7 +350,7 @@ public:
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
     {
-        if (e.mods.isPopupMenu())
+        if (isMenuTrigger(e))
             return;
         auto *q = panel.params[p];
         q->beginChangeGesture();
@@ -375,7 +376,7 @@ public:
 
     void mouseDown(const juce::MouseEvent &e) override
     {
-        right = e.mods.isPopupMenu();
+        right = isMenuTrigger(e);
         startY = e.position.y;
         steps = 0;
     }
@@ -441,7 +442,7 @@ public:
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
-        if (e.mods.isPopupMenu()) {
+        if (isMenuTrigger(e)) {
             if (ccId.isNotEmpty())
                 panel.proc.midiCc.showMenu(ccId, *this);
             return;

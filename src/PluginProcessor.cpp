@@ -147,18 +147,27 @@ int SpProcessor::getNumPrograms()
 
 void SpProcessor::applyProgram(const Program &p, bool toHost)
 {
+    Program kept = p;
+    for (int i = 0; i < NPATCH; i++) {
+        if (midiCc.isLocked(params[i]->paramID))
+            setProgramValue(kept, i, value(i));
+    }
     {
         juce::SpinLock::ScopedLockType lock(progLock);
-        pending = p;
-        live = p;
+        pending = kept;
+        live = kept;
     }
-    pendingResetHpf.store(toHost);
+    const bool keepHpf = midiCc.isLocked(params[P_HPF]->paramID);
+    pendingResetHpf.store(toHost && !keepHpf);
     pendingSet.store(true);
     if (!toHost)
         return;
-    for (int i = 0; i < NPATCH; i++)
-        params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)programValue(p, i)));
-    params[P_HPF]->setValueNotifyingHost(0.0f);
+    for (int i = 0; i < NPATCH; i++) {
+        if (!midiCc.isLocked(params[i]->paramID))
+            params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)programValue(kept, i)));
+    }
+    if (!keepHpf)
+        params[P_HPF]->setValueNotifyingHost(0.0f);
 }
 
 void SpProcessor::setCurrentProgram(int index)
@@ -445,7 +454,13 @@ void SpProcessor::setEngineProgram(const Program &p, bool resetHpf)
         engine.setPatch(p);
         for (int i = 0; i < NPATCH; i++)
             sent[i] = programValue(p, i);
-        sent[P_HPF] = 0;
+        if (midiCc.isLocked(params[P_HPF]->paramID)) {
+            const int hpf = value(P_HPF);
+            engine.setParam(P_HPF, hpf);
+            sent[P_HPF] = hpf;
+        } else {
+            sent[P_HPF] = 0;
+        }
     }
     if (!resetHpf) {
         for (int i = 0; i < NPATCH; i++) {
@@ -485,6 +500,10 @@ void SpProcessor::programChange(int pc)
         if (!lock.isLocked() || index >= (int)programs.size())
             return;
         p = programs[(size_t)index].prog;
+    }
+    for (int i = 0; i < NPATCH; i++) {
+        if (midiCc.isLocked(params[i]->paramID))
+            setProgramValue(p, i, value(i));
     }
     setEngineProgram(p, true);
     pcProgram.store(index);
@@ -642,6 +661,7 @@ void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
     auto state = juce::ValueTree::fromXml(*xml);
     midiCc.restoreState(state);
     state.removeChild(state.getChildWithName("MidiCcMappings"), nullptr);
+    state.removeChild(state.getChildWithName("LockedParams"), nullptr);
     program = juce::jlimit(0, programCount() - 1, (int)state.getProperty("program", 0));
     uiScale = (float)(double)state.getProperty("uiScale", 0.75);
     uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
