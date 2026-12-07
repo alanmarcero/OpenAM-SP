@@ -4,6 +4,10 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.2.2
+- Unify parameter locking across every parameter under a single Right/Alt-click `Lock Param` menu item.
+- Add CC Assignment and Value submenus to control right-click menus.
+
 ## 0.2.1
 - Factory presets: tune off-frequency presets in `Alan-M_Moog_Phatty_Rev1.syx` so every preset plays exact concert pitch (or exact fifth). Fixed `39 BA RunwayGldr` (+6.58 st -> +7.00 st), centered dominant/solo OSC 2 presets (`41 BA Timecp1983` and 6 solo-OSC 2 presets), and tightened heavy two-oscillator detuning on 31 presets to within ~6 cents while keeping `CALIBRATION` and all hard-sync presets untouched.
 
