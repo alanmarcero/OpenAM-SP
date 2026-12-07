@@ -57,6 +57,13 @@ jobs:
           elif [ "$WANT_MAC" = true ]; then m="[{\"os\": \"windows-latest\", \"name\": \"Windows\"},{\"os\": \"$MAC_RUNNER\", \"name\": \"macOS\"},{\"os\": \"ubuntu-22.04\", \"name\": \"Linux\"}]"
           else m='[{"os": "windows-latest", "name": "Windows"}, {"os": "ubuntu-22.04", "name": "Linux"}]'; fi
           echo "matrix=$m" >> "$GITHUB_OUTPUT"; echo "mac=$WANT_MAC" >> "$GITHUB_OUTPUT"; echo "$m"
+      - name: prepare release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || inputs.release_tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --notes "CI build artifacts"
 
   # the SysEx codec's and the engine's tests (tests/CMakeLists.txt), without JUCE
   tests:
@@ -95,6 +102,7 @@ jobs:
         with:
           name: OpenAMSP-panel
           path: shots/*.png
+          retention-days: 1
       - name: compare tool self-test
         run: |
           c=build-shot/OpenAmSpCompare_artefacts/Release/OpenAmSpCompare
@@ -207,17 +215,9 @@ jobs:
             mv -v "$f" "${f%-*}-$v-${f##*-}"
           done
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OpenAMSP-${{ matrix.name }}
-          path: |
-            OpenAMSP-*.zip
-            OpenAMSP-*.tar.gz
-            OpenAMSP-*.pkg
-
       - name: release
         # Releases publish to OpenAM-SP-releases via ./release.sh.
-        if: false
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
