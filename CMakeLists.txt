@@ -59,6 +59,8 @@ juce_add_plugin(OpenAMSP
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     LV2URI "https://github.com/alanmarcero/OpenAM-SP"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png"
     MICROPHONE_PERMISSION_ENABLED FALSE)
 
 juce_add_binary_data(OpenAMSPData SOURCES
