@@ -119,12 +119,14 @@ SpProcessor::SpProcessor()
     volumeRaw = apvts.getRawParameterValue("volume");
     loadPrograms();
     applyProgram(programs[0].prog, true);
+    lastSession.initialize();
     startTimerHz(30);
 }
 
 SpProcessor::~SpProcessor()
 {
     stopTimer();
+    lastSession.shutdown();
     closePorts();
 }
 
@@ -176,7 +178,8 @@ void SpProcessor::setCurrentProgram(int index)
         return;
     program = index;
     applyProgram(programs[(size_t)index].prog, true);
-    updateHostDisplay(ChangeDetails().withProgramChanged(true));
+    updateHostDisplay(ChangeDetails().withProgramChanged(true).withNonParameterStateChanged(true));
+    lastSession.markDirty();
 }
 
 const juce::String SpProcessor::getProgramName(int index)
@@ -284,7 +287,8 @@ int SpProcessor::writeProgram(const juce::String &name, int slot)
     for (int i = 0; i < programCount(); i++)
         if (programs[(size_t)i].file == file) {
             program = i;
-            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+            updateHostDisplay(ChangeDetails().withProgramChanged(true).withNonParameterStateChanged(true));
+            lastSession.markDirty();
             return program;
         }
     return -1;
@@ -650,30 +654,40 @@ void SpProcessor::getStateInformation(juce::MemoryBlock &destData)
 
 void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
 {
+    if (lastSession.shouldIgnoreIncomingState())
+        return;
+
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
     if (!xml || !xml->hasTagName(apvts.state.getType()))
         return;
-    juce::MemoryBlock mb;
-    if (auto *pe = xml->getChildByName("PRESET")) {
-        mb.loadFromHexString(pe->getStringAttribute("data"));
-        xml->removeChildElement(pe, true);
+
+    {
+        auto suppressDirty = lastSession.suppressMarkingDirty();
+
+        juce::MemoryBlock mb;
+        if (auto *pe = xml->getChildByName("PRESET")) {
+            mb.loadFromHexString(pe->getStringAttribute("data"));
+            xml->removeChildElement(pe, true);
+        }
+        auto state = juce::ValueTree::fromXml(*xml);
+        midiCc.restoreState(state);
+        state.removeChild(state.getChildWithName("MidiCcMappings"), nullptr);
+        state.removeChild(state.getChildWithName("LockedParams"), nullptr);
+        program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
+        uiScale = (float)(double)state.getProperty("uiScale", 0.75);
+        uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
+        apvts.replaceState(state);
+        if (mb.getSize() == SP_PRESET_SIZE) {
+            // The preset adds the name and the bits that no parameter holds.
+            Program p;
+            std::memcpy(p.raw.b, mb.getData(), SP_PRESET_SIZE);
+            for (int i = 0; i < NPATCH; i++)
+                setProgramValue(p, i, value(i));
+            applyProgram(p, false);
+        }
     }
-    auto state = juce::ValueTree::fromXml(*xml);
-    midiCc.restoreState(state);
-    state.removeChild(state.getChildWithName("MidiCcMappings"), nullptr);
-    state.removeChild(state.getChildWithName("LockedParams"), nullptr);
-    program = juce::jlimit(0, programCount() - 1, (int)state.getProperty("program", 0));
-    uiScale = (float)(double)state.getProperty("uiScale", 0.75);
-    uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
-    apvts.replaceState(state);
-    if (mb.getSize() != SP_PRESET_SIZE)
-        return;
-    // The preset adds the name and the bits that no parameter holds.
-    Program p;
-    std::memcpy(p.raw.b, mb.getData(), SP_PRESET_SIZE);
-    for (int i = 0; i < NPATCH; i++)
-        setProgramValue(p, i, value(i));
-    applyProgram(p, false);
+
+    lastSession.onExternalStateRestored();
 }
 
 juce::AudioProcessorEditor *SpProcessor::createEditor() { return new SpEditor(*this); }

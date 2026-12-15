@@ -1190,4 +1190,5 @@ void SpEditor::resized()
     proc.uiScale = s;
     proc.uiScaleSet = true;
     winsize::remember("OpenAM-SP", (double)s);
+    proc.markSessionStateDirty();
 }
