@@ -1,93 +1,102 @@
 # OpenAM-SP
 
-A monosynth in the spirit of the Moog Slim Phatty. It comes pre-loaded with Alan Marcero's 100-patch Slim Phatty bank
-and reads and writes the unit's own SysEx dumps.
+Clean-room synthesizer plugin modeled on the Moog Slim Phatty, pre-loaded with Alan Marcero's 100-patch Slim Phatty bank. No proprietary firmware or ROM files are required, and the plugin reads and writes native Slim Phatty SysEx dumps.
 
-Unofficial: not made, endorsed or supported by Moog Music.
+Unofficial project: not made, endorsed, or supported by Moog Music.
 
-![OpenAM-SP editor](docs/screenshots/preview.png)
+![OpenAM-SP front panel](docs/screenshots/preview.png)
 
-[Download the latest release](https://github.com/alanmarcero/OpenAM-SP-releases/releases/latest) · [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest)
+[Download the latest release](https://github.com/alanmarcero/OpenAM-SP-releases/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins at alanmarcero.com/plugins](https://alanmarcero.com/plugins)
 
-## Beta
+## Beta status
 
-All of these plugins are in beta. The macOS and Linux builds may not always be up to date, so the Windows build is the main release target for now. A plugin can change dramatically from one release to the next, but the goal is for each one to keep getting better.
-
-[See the illuminated FRONT and EDIT page screenshots and snapshot instructions.](docs/SCREENSHOTS.md)
+All plugins in this collection are in beta. The Windows build is the main release target for now; macOS and Linux builds may lag behind. Behavior and layout can change between releases as the engine improves.
 
 ## Features
 
-- The unit's voice: two oscillators whose WAVE morphs from triangle through sawtooth and square to a narrow pulse,
-  OSC 2 FREQ and SYNC, the mixer with OVERLOAD, the ladder filter with 1 to 4 poles, the filter and volume
-  envelopes, glide, the modulation section with its six sources, four destinations and DESTINATION 2, and the
-  arpeggiator.
-- MONO like the unit, or POLY: 4 to 24 voices in steps of four, each a whole mono voice, as in a POLY chain of units.
-  POLY is off by default (VOICES on the EDIT page).
-- The panel has two pages. FRONT is the unit's face and works like it: the four shared edit knobs with LED rings,
-  the parameter keys, the 16 x 2 LCD, MASTER, PRESET, VALUE, CURSOR and ENTER. EDIT gives every parameter its own
-  control with a readout.
-- PREV and NEXT step through the presets (they wrap round and repeat while held), a click on the LCD lists every
-  preset, and the mouse wheel over the LCD steps.
+- Dual oscillators with continuous WAVE morphing (triangle through sawtooth and square to narrow pulse), OSC 2 FREQ, and hard SYNC.
+- Mixer with OVERLOAD drive, 1-to-4-pole ladder filter, per-voice 12 dB/oct Butterworth high-pass filter (20 Hz to 4 kHz on the EDIT page), filter and volume envelopes, glide, modulation section (6 sources, 4 destinations plus DESTINATION 2), and arpeggiator.
+- MONO mode like the hardware unit, or POLY mode from 4 to 24 voices in steps of 4 (each voice is a full mono signal path; POLY is off by default under VOICES on the EDIT page).
+- Variable unison (2 to 24 voices) in OFF, MONO, and POLY modes with detune (0 to 50 cents half-spread), constant-power stereo pan spread (0 to 100%), RMS gain compensation, and whole-note group stealing over a 96-voice pool.
+- Two-page interface: FRONT replicates the Slim Phatty panel with four shared LED-ring encoders, parameter keys, 16x2 LCD, MASTER, PRESET, VALUE, CURSOR, and ENTER. EDIT gives every parameter its own control and readout.
+- PREV and NEXT step through presets (wrapping and repeating while held). Clicking the LCD opens the full preset list, and the mouse wheel over the LCD steps through presets.
+- Right-click or Alt-click any control for Lock Param, CC Assignment, and Value submenus.
+
+## Screenshots
+
+Illuminated FRONT panel with active parameter selections and LCD readout:
+
+![OpenAM-SP illuminated front panel](docs/screenshots/lit.png)
+
+EDIT page showing dedicated controls for oscillators, filter, high-pass slider, envelopes, modulation, unison, and arpeggiator:
+
+![OpenAM-SP EDIT page](docs/screenshots/edit.png)
+
+See [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) for deterministic snapshot generation instructions.
 
 ## Presets and SysEx
 
-- The factory bank is the 100 presets of the owner's unit (`presets/Alan-M_Moog_Phatty_Rev1.syx`, OS 3.12), numbered
-  00-99 as the unit shows them. MIDI program change n selects preset n; the user presets follow from 100, and bank
-  select (CC 0 and 32) reaches past 127.
-- The user presets are every `.syx` file in `Documents/OpenAM-SP/Patches`: a bank dump gives 100 presets, a preset or
-  panel dump one. IMPORT copies `.syx` files (or a zip of them) into that folder.
-- A dump on the plugin's MIDI input is saved in the folder; a preset or panel dump also plays at once. AU hosts and
-  the standalone app pass SysEx to the plugin. VST3 hosts do not, so MIDI PORTS connects the plugin to the unit's
-  own MIDI ports in any format.
-- RECEIVE asks the unit for its panel or its whole bank (it needs MIDI PORTS).
-- WRITE saves the sound as a preset dump, `Patches/<NAME>.syx`, and puts it into the chosen slot of
-  `Documents/OpenAM-SP/Banks/OpenAM-SP bank.syx`. Send either file to the unit with a SysEx tool. The bank starts
-  from the last bank the plugin received, else from the factory bank, and it carries that bank's CALIBRATION block:
-  receive the unit's bank first before you send a bank back (`docs/hardware/CHECKLIST.md`, Part 1).
-- `docs/SYSEX.md` describes the dump format, every field and the bits that are still unknown. `tests/sysex_test.c`
-  checks that all 100 presets decode and encode again byte for byte.
+- The factory bank embeds Alan Marcero's 100 presets (`presets/Alan-M_Moog_Phatty_Rev1.syx`, OS 3.12), numbered 00-99. MIDI program change `n` selects preset `n`; user presets start at 100 and bank select (CC 0 and CC 32) reaches past 127.
+- User presets load from `.syx` files placed in `Documents/OpenAM-SP/Patches`. Bank dumps add 100 presets; preset and panel dumps add one. IMPORT copies `.syx` files or `.zip` archives into that folder.
+- Incoming MIDI SysEx dumps are saved to the user folder; preset and panel dumps also load immediately. AU hosts and the standalone app pass SysEx directly to the plugin. Because VST3 hosts filter SysEx, MIDI PORTS connects the plugin directly to hardware MIDI ports in any format.
+- RECEIVE requests the panel or full bank from a connected unit (requires MIDI PORTS).
+- WRITE exports a preset dump to `Patches/<NAME>.syx` and writes it into the chosen slot of `Documents/OpenAM-SP/Banks/OpenAM-SP bank.syx`. That bank inherits the CALIBRATION block from the last received unit bank (or the factory bank); receive your unit's bank first before sending a bank back (see [docs/hardware/CHECKLIST.md](docs/hardware/CHECKLIST.md)).
+- [docs/SYSEX.md](docs/SYSEX.md) documents the dump format, fields, and unknown bits. `tests/sysex_test.c` verifies byte-for-byte round-trip decode and encode across all 100 factory presets.
 
 ## MIDI
 
-- The unit's CC chart (OS 3.1) by default, with the 14-bit pairs (LSB on CC + 32 for CCs 1-31).
-- MIDI CC mapping as in the Open plugins: right-click a control and pick a controller. A mapping takes its CC away
-  from the chart; it moves the sound without touching the host's automation and is saved with the project.
+- Follows the Slim Phatty OS 3.1 CC chart by default, including 14-bit pairs (LSB on CC + 32 for CCs 1-31).
+- Right-click MIDI CC mapping binds any control directly to a controller. A custom mapping overrides the default chart for that CC, moves the sound without touching host automation, and saves with the DAW project.
 
-## Measured, documented, estimated
+## Measured, documented, and estimated
 
-- Measured: the bank's last block is the unit's CALIBRATION preset. The manual lists that preset's values
-  (Appendix C), and `tests/sysex_test.c` checks 33 of them against the block. The block also puts the square wave
-  at WAVE 2880, near where a user's CC chart puts it (CC 89 of 127).
-- Documented: the ranges, the choices, the CC chart and the dump format come from the manual and the sources in
-  `docs/SYSEX.md`.
-- Estimated: the curves between the ends of each range, and each line marked `estimate` in `dsp/Engine.cpp`. These
-  are the knob tapers, the envelope and glide curves, the pulse widths past the square, each modulation
-  destination's depth, the mod wheel's curve, KB AMOUNT, EG AMOUNT, the velocity depths, OVERLOAD's drive, the
-  point where the filter starts to self-oscillate, the oscillator drift, and A4 = 440 Hz at 8'.
+- Measured: the factory bank's final block is the unit's CALIBRATION preset. `tests/sysex_test.c` checks 33 values from Appendix C of the manual against that block, which also places the square wave at WAVE 2880.
+- Documented: parameter ranges, choices, CC chart, and SysEx layout come from the manual and references in [docs/SYSEX.md](docs/SYSEX.md).
+- Estimated: intermediate taper curves and items marked `estimate` in `dsp/Engine.cpp`, including knob tapers, envelope and glide curves, pulse widths past square, modulation destination depths, mod wheel curve, KB AMOUNT, EG AMOUNT, velocity depths, OVERLOAD drive, filter self-oscillation threshold, oscillator drift, and A4 = 440 Hz at 8'.
 
-`docs/hardware/CHECKLIST.md` lists the captures and the calibration recording that replace the estimates.
-`OpenAmSpCompare` measures that recording against the plugin.
+[docs/hardware/CHECKLIST.md](docs/hardware/CHECKLIST.md) lists the hardware captures and calibration recording (`docs/hardware/calibration.mid`) used by `OpenAmSpCompare` to replace estimates with hardware measurements.
 
-## Building
+## Building from source
 
-```
+Requires CMake 3.22+ and a C11/C++17 compiler. Formats default to VST3 and Standalone, plus AU on macOS and LV2 on Linux (override with `-DOPENAMSP_FORMATS=...`). JUCE 8.0.9 is fetched from GitHub unless `-DOPENAMSP_JUCE_DIR=/path/to/JUCE` is set.
+
+```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
-JUCE 8.0.9 comes from GitHub (or `-DOPENAMSP_JUCE_DIR=/path/to/JUCE`).
 
-- The SysEx codec's and the engine's tests, without JUCE:
-  ```
-  cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release && cmake --build build-tests
-  build-tests/sysex_test presets/Alan-M_Moog_Phatty_Rev1.syx
-  build-tests/engine_tests presets/Alan-M_Moog_Phatty_Rev1.syx
-  ```
-- The host check and the panel as a picture: `-DOPENAMSP_SNAPSHOT=ON`, then
-  `build/OpenAmSpShot_artefacts/Release/OpenAmSpShot panel.png 1 1` (`docs/SCREENSHOTS.md` has the other views)
-- The calibration comparison: `-DOPENAMSP_COMPARE=ON`, then
-  `build/OpenAmSpCompare_artefacts/Release/OpenAmSpCompare docs/hardware/calibration.mid unit-calibration.wav`.
-  `--self-test docs/hardware/calibration.mid` checks the tool on known signals and on the plugin's own render.
+Standalone SysEx and DSP unit tests (no JUCE required):
 
-## Licence
+```bash
+cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release
+cmake --build build-tests
+./build-tests/sysex_test presets/Alan-M_Moog_Phatty_Rev1.syx
+./build-tests/engine_tests presets/Alan-M_Moog_Phatty_Rev1.syx
+```
 
-MPL-2.0 (LICENSE), as KONSEQUENT 73. Fonts: Fira Sans and Jost, SIL Open Font License (fonts/).
+Headless UI snapshot tool (`-DOPENAMSP_SNAPSHOT=ON`):
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DOPENAMSP_SNAPSHOT=ON
+cmake --build build --config Release --target OpenAmSpShot
+./build/OpenAmSpShot_artefacts/Release/OpenAmSpShot panel.png 1 1
+```
+
+Calibration comparison tool (`-DOPENAMSP_COMPARE=ON`):
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DOPENAMSP_COMPARE=ON
+cmake --build build --config Release --target OpenAmSpCompare
+./build/OpenAmSpCompare_artefacts/Release/OpenAmSpCompare docs/hardware/calibration.mid unit-calibration.wav
+```
+
+## Documentation
+
+- [docs/SYSEX.md](docs/SYSEX.md): Slim Phatty SysEx dump specification and bit map
+- [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md): panel views and `OpenAmSpShot` usage
+- [docs/hardware/CHECKLIST.md](docs/hardware/CHECKLIST.md): hardware measurement and calibration guide
+- [CHANGES.md](CHANGES.md): version history
+
+## License
+
+Licensed under the [Mozilla Public License 2.0 (MPL-2.0)](LICENSE), continuing from KONSEQUENT 73. Bundled UI fonts (`Fira Sans` and `Jost`) are licensed under the SIL Open Font License 1.1 (see `fonts/`).
