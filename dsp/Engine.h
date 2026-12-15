@@ -18,9 +18,19 @@ public:
 
     void noteOn(int note, int velocity);             // velocity 1..127
     void noteOff(int note);
+    void noteOnMpe(int note, int velocity, int channel);
+    void noteOffMpe(int note, int channel);
     void bend(float v);                              // -1..1
     void modWheel(float v);                          // 0..1
+    void channelPressure(float v);                   // 0..1
+    void polyPressure(int note, float v);            // 0..1
+    void mpePitchBend(int channel, float v);         // -1..1
+    void mpeSlide(int channel, float v);             // 0..1
+    void mpePressure(int channel, float v);          // 0..1
+    void setMpeConfig(bool enabled, int pbSemis) { mpeEnabled = enabled; mpePbRange = pbSemis > 0 ? pbSemis : 48; }
     void sustain(bool on);
+    void resetControllers();
+    static int controllerParamForCc(int cc);
     // Applies a MIDI CC: the chart (CC_MAP, 14 bits for CCs 1-31), the mod wheel, sustain and all notes off.
     // Returns the parameter that it sets, or -1.
     int controller(int cc, int value);
@@ -28,6 +38,20 @@ public:
     void panic();                                    // silences every voice at once
     // ppq: the host's position in quarter notes.
     void host(bool playing, double ppq, double bpm);
+
+    void setVintageDriftScale(float s) { vintageDriftScale = s < 0.0f ? 0.0f : (s > 2.0f ? 2.0f : s); }
+    void setStereoVoiceSpread(float s) { stereoVoiceSpread = s < 0.0f ? 0.0f : (s > 1.0f ? 1.0f : s); }
+    void setBendRangeOverride(int semis) { bendRangeOverride = semis < 0 ? 0 : (semis > 48 ? 48 : semis); }
+    void setPolyLimitOverride(int lim) { polyLimitOverride = lim < 0 ? 0 : (lim > MAX_VOICES ? MAX_VOICES : lim); }
+    void setQualityOverride(int q) { qualityOverride = q; } // -1 = APVTS, 0 = 1x, 1 = 2x, 2 = 4x
+    void setMicrotuning(const float *cents128, float masterCents, bool custom);
+
+    struct MidiOutEvent {
+        uint8_t status = 0, d1 = 0, d2 = 0;
+        int sampleOffset = 0;
+    };
+    static constexpr int MAX_MIDI_OUT = 128;
+    int drainMidiOut(MidiOutEvent *dst, int maxCount);
 
     // ext: the mono external input into the filter, or nullptr.
     void render(float *L, float *R, const float *ext, int n);
@@ -55,6 +79,8 @@ private:
     };
     struct Voice {
         int note = 60, velocity = 0;
+        int mpeChannel = 0;
+        float polyPress = 0.0f;
         int uniSlot = 0, uniCount = 1;
         uint32_t groupId = 0;
         bool gate = false, running = false;
@@ -111,10 +137,41 @@ private:
     bool hostPlaying = false;
     double hostPpq = 0.0, hostBpm = 0.0, hostSamples = 0.0;
     float lfoStep = 0.0f;                            // the LFO's phase step per sample
-    int arpIndex = -1, arpDirection = 1, arpVoice = -1;
+    int arpIndex = -1, arpDirection = 1, arpVoice = -1, arpNoteOut = -1;
     long arpStep = 0;
     double arpPpq = 0.0, arpGateOff = 0.0;
     bool arpDone = false, arpRuns = false;
     int chunkPos = 0;
+
+    float vintageDriftScale = 1.0f;
+    float stereoVoiceSpread = 0.0f;
+    int bendRangeOverride = 0;
+    int polyLimitOverride = 0;
+    int qualityOverride = -1;
+    float masterTuneCents = 0.0f;
+    bool useCustomTuning = false;
+    float tuningCents[128] = {};
+    float chanPressure = 0.0f;
+    bool mpeEnabled = false;
+    int mpePbRange = 48;
+    int pendingMpeChannel = 0;
+    float mpeBend[17] = {};
+    float mpeSlideCh[17] = {};
+    float mpePressCh[17] = {};
+    MidiOutEvent midiOutBuf[MAX_MIDI_OUT] = {};
+    int midiOutCount = 0;
+    void pushMidiOut(uint8_t status, uint8_t d1, uint8_t d2, int sampleOffset)
+    {
+        if (midiOutCount < MAX_MIDI_OUT)
+            midiOutBuf[midiOutCount++] = {status, d1, d2, sampleOffset};
+    }
+    int effectivePolyVoices() const
+    {
+        const int base = POLY_VOICES[P[P_VOICES]];
+        if (polyLimitOverride > 0 && polyLimitOverride < base)
+            return polyLimitOverride;
+        return base;
+    }
+    float tuneOffsetSemis(float midiNote) const;
 };
 } // namespace sp

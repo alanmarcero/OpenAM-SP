@@ -215,19 +215,21 @@ void Engine::play(Voice &v, int note, int velocity, bool legato, int gateMode)
     }
     v.note = note;
     v.velocity = velocity;
+    v.mpeChannel = pendingMpeChannel;
+    v.polyPress = 0.0f;
     v.gate = true;
 }
 
 bool Engine::isMonoMode() const
 {
     if (P[P_UNISON] == UN_MONO) return true;
-    return P[P_UNISON] == UN_OFF && POLY_VOICES[P[P_VOICES]] == 1;
+    return P[P_UNISON] == UN_OFF && effectivePolyVoices() == 1;
 }
 
 int Engine::polyUnisonMaxNotes() const
 {
     const int u = P[P_UNISON_VOICES];
-    const int polyCap = POLY_VOICES[P[P_VOICES]] > 1 ? POLY_VOICES[P[P_VOICES]] : MAX_VOICES;
+    const int polyCap = effectivePolyVoices() > 1 ? effectivePolyVoices() : MAX_VOICES;
     return std::max(1, std::min(polyCap, VOICE_POOL / u));
 }
 
@@ -447,13 +449,28 @@ void Engine::noteOn(int note, int velocity)
     }
 
     // POLY: if the next voice still holds a key, that key waits for a free voice.
+    const int cap = effectivePolyVoices();
+    nextVoice %= cap;
     Voice &v = voices[nextVoice];
-    nextVoice = (nextVoice + 1) % POLY_VOICES[P[P_VOICES]];
+    nextVoice = (nextVoice + 1) % cap;
     if (v.gate) stolen[nstolen++] = v.note;
     v.uniSlot = 0;
     v.uniCount = 1;
     v.groupId = 0;
     play(v, note, velocity, v.gate, P[P_GATE]);
+}
+
+void Engine::noteOnMpe(int note, int velocity, int channel)
+{
+    pendingMpeChannel = (channel >= 1 && channel <= 16) ? channel : 0;
+    noteOn(note, velocity);
+    pendingMpeChannel = 0;
+}
+
+void Engine::noteOffMpe(int note, int channel)
+{
+    (void)channel;
+    noteOff(note);
 }
 
 void Engine::noteOff(int note)
@@ -544,6 +561,91 @@ void Engine::bend(float v) { bendAmount = v; }
 
 void Engine::modWheel(float v) { wheel = v; }
 
+void Engine::channelPressure(float v) { chanPressure = std::clamp(v, 0.0f, 1.0f); }
+
+void Engine::polyPressure(int note, float v)
+{
+    const float pv = std::clamp(v, 0.0f, 1.0f);
+    for (Voice &vo : voices)
+        if (vo.note == note && (vo.gate || vo.running))
+            vo.polyPress = pv;
+}
+
+void Engine::mpePitchBend(int channel, float v)
+{
+    if (channel >= 1 && channel <= 16)
+        mpeBend[channel] = std::clamp(v, -1.0f, 1.0f);
+}
+
+void Engine::mpeSlide(int channel, float v)
+{
+    if (channel >= 1 && channel <= 16)
+        mpeSlideCh[channel] = std::clamp(v, 0.0f, 1.0f);
+}
+
+void Engine::mpePressure(int channel, float v)
+{
+    if (channel >= 1 && channel <= 16)
+        mpePressCh[channel] = std::clamp(v, 0.0f, 1.0f);
+}
+
+void Engine::resetControllers()
+{
+    bendAmount = 0.0f;
+    wheel = 0.0f;
+    wheelMsb = 0;
+    chanPressure = 0.0f;
+    sustain(false);
+    for (int ch = 0; ch <= 16; ++ch) {
+        mpeBend[ch] = 0.0f;
+        mpeSlideCh[ch] = 0.0f;
+        mpePressCh[ch] = 0.0f;
+    }
+    for (Voice &vo : voices)
+        vo.polyPress = 0.0f;
+}
+
+void Engine::setMicrotuning(const float *cents128, float masterCents, bool custom)
+{
+    masterTuneCents = masterCents;
+    useCustomTuning = custom && cents128 != nullptr;
+    if (useCustomTuning)
+        std::copy(cents128, cents128 + 128, tuningCents);
+}
+
+float Engine::tuneOffsetSemis(float midiNote) const
+{
+    float semis = masterTuneCents * 0.01f;
+    if (!useCustomTuning)
+        return semis;
+    const int lo = std::clamp((int)std::floor(midiNote), 0, 127);
+    const int hi = std::min(127, lo + 1);
+    const float frac = std::clamp(midiNote - (float)lo, 0.0f, 1.0f);
+    const float c = tuningCents[lo] + (tuningCents[hi] - tuningCents[lo]) * frac;
+    return semis + (c - midiNote * 100.0f) * 0.01f;
+}
+
+int Engine::drainMidiOut(MidiOutEvent *dst, int maxCount)
+{
+    const int n = std::min(midiOutCount, maxCount);
+    for (int i = 0; i < n; ++i)
+        dst[i] = midiOutBuf[i];
+    midiOutCount = 0;
+    return n;
+}
+
+int Engine::controllerParamForCc(int cc)
+{
+    if (cc == 1 || cc == 33 || cc == 64 || cc >= 120)
+        return -1;
+    const bool isLsb = cc >= 32 && cc < 64;
+    const int knobCc = isLsb ? cc - 32 : cc;
+    const CcDef *def = std::find_if(CC_MAP, CC_MAP + NPARAM, [knobCc](const CcDef &d) { return d.cc == knobCc; });
+    if (def == CC_MAP + NPARAM)
+        return -1;
+    return (int)(def - CC_MAP);
+}
+
 int Engine::controller(int cc, int value)
 {
     if (cc == 1) {
@@ -557,6 +659,14 @@ int Engine::controller(int cc, int value)
     }
     if (cc == 64) {
         sustain(value >= 64);
+        return -1;
+    }
+    if (cc == 120) {
+        panic();
+        return -1;
+    }
+    if (cc == 121) {
+        resetControllers();
         return -1;
     }
     if (cc >= 123) {
@@ -586,6 +696,10 @@ int Engine::controller(int cc, int value)
 
 void Engine::allOff()
 {
+    if (arpNoteOut >= 0) {
+        pushMidiOut(0x80, (uint8_t)arpNoteOut, 0, 0);
+        arpNoteOut = -1;
+    }
     nkeys = nstolen = narp = 0;
     nextVoice = 0;
     arpVoice = -1;
@@ -647,6 +761,10 @@ void Engine::render(float *L, float *R, const float *ext, int n)
             }
             arpRuns = P[P_ARP_ON] && narp > 0 && !arpDone && (!hostClock || hostPlaying);
             if (P[P_ARP_ON] && !arpRuns) {
+                if (arpNoteOut >= 0) {
+                    pushMidiOut(0x80, (uint8_t)arpNoteOut, 0, done);
+                    arpNoteOut = -1;
+                }
                 for (Voice &v : voices) v.gate = false;
                 arpVoice = -1;
                 arpGroup = 0;
@@ -673,6 +791,10 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 arpDone = arpIndex >= total;
                 // At 100% the gate ends just before the next step, so the next note starts the EGs again.
                 if (gateLength == AG_100) {
+                    if (arpNoteOut >= 0) {
+                        pushMidiOut(0x80, (uint8_t)arpNoteOut, 0, done);
+                        arpNoteOut = -1;
+                    }
                     if (P[P_UNISON] == UN_OFF && arpVoice >= 0) voices[arpVoice].gate = false;
                     if (P[P_UNISON] != UN_OFF) releaseGroup(arpGroup);
                 }
@@ -683,10 +805,14 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     // Past 100% the gate stays on, so only the pitch steps.
                     const int gateMode = gateLength == AG_OVER_100 ? GT_LEGATO_ON : P[P_GATE];
                     const int arpNote = std::clamp(key.note + octave, 0, 127);
+                    if (arpNoteOut >= 0)
+                        pushMidiOut(0x80, (uint8_t)arpNoteOut, 0, done);
                     if (P[P_UNISON] == UN_OFF) {
+                        const int cap = effectivePolyVoices();
+                        nextVoice %= cap;
                         Voice &v = voices[nextVoice];
                         arpVoice = nextVoice;
-                        nextVoice = (nextVoice + 1) % POLY_VOICES[P[P_VOICES]];
+                        nextVoice = (nextVoice + 1) % cap;
                         v.uniSlot = 0;
                         v.uniCount = 1;
                         v.groupId = 0;
@@ -698,10 +824,16 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     }
                     if (P[P_UNISON] == UN_POLY)
                         arpGroup = startPolyUnisonNote(arpNote, key.velocity, false, gateMode);
+                    arpNoteOut = arpNote;
+                    pushMidiOut(0x90, (uint8_t)arpNote, (uint8_t)std::clamp(key.velocity, 1, 127), done);
                     arpGateOff = arpAt + 0.5 * stepBeats;
                 }
             }
             if (arpRuns && gateLength == AG_50 && arpAt >= arpGateOff) {
+                if (arpNoteOut >= 0) {
+                    pushMidiOut(0x80, (uint8_t)arpNoteOut, 0, done);
+                    arpNoteOut = -1;
+                }
                 if (P[P_UNISON] == UN_OFF && arpVoice >= 0) {
                     voices[arpVoice].gate = false;
                     arpVoice = -1;
@@ -724,7 +856,9 @@ void Engine::render(float *L, float *R, const float *ext, int n)
             const float glideCoef = 1.0f - std::exp(-chunkSeconds / glideSeconds(P[P_GLIDE_RATE]));
             // KONSEQUENT 73 slews the velocity over 3 ms, so a legato note's new velocity does not click.
             const float velCoef = 1.0f - std::exp(-chunkSeconds / 0.003f);
-            const float bendRange = (float)BEND_SEMITONES[bendAmount < 0.0f ? P[P_PB_DOWN] : P[P_PB_UP]];
+            const float bendRange = bendRangeOverride > 0
+                ? (float)bendRangeOverride
+                : (float)BEND_SEMITONES[bendAmount < 0.0f ? P[P_PB_DOWN] : P[P_PB_UP]];
             const float transpose = 12.0f * (float)P[P_OCTAVE] + (float)P[P_FINE_TUNE] / 100.0f + bendAmount * bendRange;
             const float cutoff = std::log2(cutoffHz((int)std::lround(knob[P_CUTOFF])) / 20.0f);
             // estimate: KB AMOUNT at 100% tracks an octave per octave around note 60
@@ -797,23 +931,35 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 }
 
                 const float uniDetune = unisonDetuneOffset(v.uniSlot, v.uniCount) * unisonDetuneSmooth * 0.01f;
-                const float key = v.pitch + transpose + uniDetune;
-                v.pitch1 = key + 12.0f * (float)(P[P_OSC1_OCT] - OCT_8) + DRIFT * v.drift[0][1];
-                v.pitch2 = key + 12.0f * (float)(P[P_OSC2_OCT] - OCT_8) + osc2Offset + DRIFT * v.drift[1][1];
+                const float mpePb = (mpeEnabled && v.mpeChannel >= 1 && v.mpeChannel <= 16)
+                    ? mpeBend[v.mpeChannel] * (float)mpePbRange : 0.0f;
+                const float mpeSld = (mpeEnabled && v.mpeChannel >= 1 && v.mpeChannel <= 16)
+                    ? mpeSlideCh[v.mpeChannel] : 0.0f;
+                const float mpePrs = (mpeEnabled && v.mpeChannel >= 1 && v.mpeChannel <= 16)
+                    ? mpePressCh[v.mpeChannel] : 0.0f;
+                const float exprPress = std::max(std::max(chanPressure, v.polyPress), mpePrs);
+                const float key = v.pitch + tuneOffsetSemis(v.pitch) + transpose + uniDetune + mpePb;
+                const float effDrift = DRIFT * vintageDriftScale;
+                v.pitch1 = key + 12.0f * (float)(P[P_OSC1_OCT] - OCT_8) + effDrift * v.drift[0][1];
+                v.pitch2 = key + 12.0f * (float)(P[P_OSC2_OCT] - OCT_8) + osc2Offset + effDrift * v.drift[1][1];
                 v.cutFrom = v.cutTo;
                 v.egFrom = v.egTo;
                 v.ampFrom = v.ampTo;
                 v.egTo = v.env[0].level;
                 v.cutTo = cutoff + kbTrack * (v.pitch + 12.0f * (float)P[P_OCTAVE] - 60.0f) + egOctaves * v.egTo +
-                          velOctaves * v.vel;
+                          velOctaves * v.vel + exprPress * 2.5f + mpeSld * 3.0f;
                 // estimate: VOLUME VELOCITY at 15 makes the gain follow the velocity fully
                 v.ampTo = v.env[1].level * (1.0f - (float)P[P_VOL_SENS] / 15.0f * (1.0f - v.vel));
 
                 const float rms = v.uniCount > 1 ? 1.0f / std::sqrt((float)v.uniCount) : 1.0f;
-                const float pan = unisonPanPosition(v.uniSlot, v.uniCount) * spread;
+                const float basePan = v.uniCount > 1
+                    ? unisonPanPosition(v.uniSlot, v.uniCount) * spread
+                    : (stereoVoiceSpread > 0.0f ? (((idx & 1) ? 1.0f : -1.0f) * (0.35f + 0.65f * (float)(idx % 4) / 3.0f) * stereoVoiceSpread) : 0.0f);
+                const float pan = std::clamp(basePan, -1.0f, 1.0f);
                 const float angle = 0.25f * PI * (1.0f + pan);
-                const float gL = v.uniCount > 1 ? SQRT2 * std::cos(angle) * rms : 1.0f;
-                const float gR = v.uniCount > 1 ? SQRT2 * std::sin(angle) * rms : 1.0f;
+                const bool usePan = (v.uniCount > 1) || (stereoVoiceSpread > 0.0f);
+                const float gL = usePan ? SQRT2 * std::cos(angle) * rms : 1.0f;
+                const float gR = usePan ? SQRT2 * std::sin(angle) * rms : 1.0f;
                 v.gainLFrom = wasRunning ? v.gainLTo : gL;
                 v.gainRFrom = wasRunning ? v.gainRTo : gR;
                 v.gainLTo = gL;
@@ -823,8 +969,8 @@ void Engine::render(float *L, float *R, const float *ext, int n)
         }
 
         const int len = std::min(n - done, CHUNK - chunkPos);
-        // estimate: the oversampling factors
-        const int os = P[P_QUALITY] ? 4 : 2;
+        // estimate: the oversampling factors (qualityOverride: -1 = APVTS, 0 = 1x, 1 = 2x, 2 = 4x)
+        const int os = qualityOverride == 0 ? 1 : (qualityOverride == 1 ? 2 : (qualityOverride == 2 ? 4 : (P[P_QUALITY] ? 4 : 2)));
         const float osr = sampleRate * (float)os;
         const float odt = 1.0f / osr;
         // The oscillators' edges are a little round. The mixer's coupling makes a square sag a little.

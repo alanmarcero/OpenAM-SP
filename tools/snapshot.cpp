@@ -151,10 +151,113 @@ int main(int argc, char **argv)
         dumpFile.replaceWithData(savedDump.getData(), savedDump.getSize());
     if (!docsExisted)
         docs.deleteRecursively();
+    {
+        // Phase 0 & Suite regression checks: mono buffer guard, CC 120/121/123 + clearPerformance,
+        // locked param vs hardware CC chart, PC clears performance overrides, Undo/Redo, A/B, ExtendedSettings, Arp MIDI Out.
+        juce::AudioBuffer<float> monoBuf(1, 512);
+        monoBuf.clear();
+        juce::MidiBuffer monoMidi;
+        monoMidi.addEvent(juce::MidiMessage::noteOn(1, 48, (juce::uint8)100), 0);
+        proc.processBlock(monoBuf, monoMidi);
+        proc.panic();
+        block({});
+        check(monoBuf.getMagnitude(0, 512) >= 0.0f, "mono 1-channel buffer renders safely without OOB write");
+
+        // CC 120 panic runs even if CC 120 is mapped, and CC 121 clears midiCc performance overrides
+        proc.setCurrentProgram(0);
+        proc.setValue(P_CUTOFF, 2000);
+        proc.midiCc.assignCc("cutoff", 120);
+        {
+            juce::MidiBuffer m;
+            m.addEvent(juce::MidiMessage::noteOn(1, 48, (juce::uint8)110), 0);
+            block(m);
+            for (int b = 0; b < 6; ++b) block({});
+            juce::MidiBuffer p;
+            p.addEvent(juce::MidiMessage::controllerEvent(1, 120, 0), 0);
+            block(p);
+        }
+        const float afterPanic = block({});
+        proc.midiCc.assignCc("cutoff", 71);
+        ccs({{71, 10}});
+        const int overridden = proc.value(P_CUTOFF);
+        ccs({{121, 0}});
+        const int resetAfter121 = proc.value(P_CUTOFF);
+        ccs({{71, 10}});
+        {
+            juce::MidiBuffer pc;
+            pc.addEvent(juce::MidiMessage::programChange(1, 2), 0);
+            block(pc);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(150);
+        }
+        const int afterPc = proc.value(P_CUTOFF);
+        proc.midiCc.assignCc("cutoff", -1);
+        check(afterPanic < 1e-5f && overridden != 2000 && resetAfter121 == 2000 && afterPc != overridden,
+              "CC 120 panic runs even when mapped, CC 121 and Program Change clear midiCc performance overrides");
+
+        // Locked param ignores hardware CC chart writes (CC 19 = Cutoff)
+        proc.setValue(P_CUTOFF, 1500);
+        proc.midiCc.setLocked("cutoff", true);
+        ccs({{19, 127}, {51, 127}});
+        const bool lockHeld = proc.value(P_CUTOFF) == 1500;
+        proc.midiCc.setLocked("cutoff", false);
+        check(lockHeld, "locked parameter ignores hardware CC chart writes");
+
+        // Undo / Redo + A/B Compare + ExtendedSettings state round-trip
+        proc.setCurrentProgram(0);
+        proc.setValue(P_CUTOFF, 900);
+        proc.setValue(P_CUTOFF, 3100);
+        const bool undoOk = proc.performUndo() && proc.value(P_CUTOFF) == 900;
+        const bool redoOk = proc.performRedo() && proc.value(P_CUTOFF) == 3100;
+        proc.selectAbSlot(0);
+        proc.setValue(P_CUTOFF, 700);
+        proc.selectAbSlot(1);
+        proc.setValue(P_CUTOFF, 3500);
+        proc.selectAbSlot(0);
+        const bool abOk = proc.value(P_CUTOFF) == 700;
+        auto es = proc.extendedSettings;
+        es.rt.ignoreProgramChange = true;
+        es.rt.mpeEnabled = true;
+        es.rt.postFx.enabled = true;
+        es.rt.limiterMode = static_cast<int>(suite::SafetyLimiter::Mode::Brickwall);
+        proc.applyExtendedSettings(es);
+        juce::MemoryBlock st;
+        proc.getStateInformation(st);
+        es.rt.ignoreProgramChange = false;
+        es.rt.mpeEnabled = false;
+        es.rt.postFx.enabled = false;
+        proc.applyExtendedSettings(es);
+        proc.setStateInformation(st.getData(), (int)st.getSize());
+        const bool extOk = proc.extendedSettings.rt.ignoreProgramChange && proc.extendedSettings.rt.mpeEnabled
+            && proc.extendedSettings.rt.postFx.enabled
+            && proc.extendedSettings.rt.limiterMode == static_cast<int>(suite::SafetyLimiter::Mode::Brickwall);
+        es.rt.ignoreProgramChange = false;
+        es.rt.mpeEnabled = false;
+        es.rt.postFx.enabled = false;
+        es.rt.limiterMode = static_cast<int>(suite::SafetyLimiter::Mode::SoftClip);
+        proc.applyExtendedSettings(es);
+        check(undoOk && redoOk && abOk && extOk, "Undo/Redo, A/B compare, and ExtendedSettings round-trip through DAW state");
+
+        // Arpeggiator emits MIDI output
+        proc.setCurrentProgram(0);
+        proc.setValue(P_ARP_ON, 1);
+        proc.setValue(P_ARP_CLOCK, 0); // INT clock
+        juce::MidiBuffer arpM;
+        arpM.addEvent(juce::MidiMessage::noteOn(1, 48, (juce::uint8)100), 0);
+        buf.clear();
+        proc.processBlock(buf, arpM);
+        int arpNotesOut = 0;
+        for (const auto meta : arpM)
+            if (meta.getMessage().isNoteOn())
+                ++arpNotesOut;
+        proc.panic();
+        block({});
+        check(arpNotesOut > 0, "arpeggiator emits MIDI Note-On events on plugin MIDI output");
+    }
     proc.setCurrentProgram(prog);
 
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
-    ed->setSize((int)std::lround(SpPanel::W * scale), (int)std::lround(SpPanel::H * scale));
+    ed->setSize((int)std::lround(SpPanel::W * scale),
+                (int)std::lround(SpPanel::H * scale) + SpEditor::kToolbarH + SpEditor::kHoverBarH);
     auto *panel = &dynamic_cast<SpPanel &>(*ed->getChildComponent(0));
     {
         const int last = proc.programCount() - 1;

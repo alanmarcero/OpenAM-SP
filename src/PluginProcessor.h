@@ -6,9 +6,19 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
 #include <atomic>
+#include <memory>
 #include "Engine.h"
+#include "suite/AbSlots.h"
+#include "suite/ExtendedSettings.h"
 #include "suite/LastSessionState.h"
+#include "suite/LockFreeQueue.h"
 #include "suite/MidiCcMapping.h"
+#include "suite/ParameterUndo.h"
+#include "suite/PatchBankManager.h"
+#include "suite/PostFxRack.h"
+#include "suite/SafetyLimiter.h"
+#include "suite/StandaloneAudioBridge.h"
+#include "suite/WavDragButton.h"
 
 class SpProcessor : public juce::AudioProcessor, private juce::Timer, private juce::MidiInputCallback
 {
@@ -25,7 +35,7 @@ public:
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "OpenAM-SP"; }
     bool acceptsMidi() const override { return true; }
-    bool producesMidi() const override { return false; }
+    bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 10.0; }
 
@@ -82,7 +92,58 @@ public:
     juce::String dumpNews;
     int dumpSeq = 0;
 
+    // Suite workflow
+    suite::ExtendedSettings extendedSettings;
+    suite::PatchBankManager patchBank{"OpenAM-SP"};
+    suite::StateUndoManager undoMgr;
+    suite::AbCompareSlots abSlots;
+
+    void applyExtendedSettings(const suite::ExtendedSettings &s);
+    const suite::MtsEspClient &mtsEspClient() const noexcept { return mtsClient; }
+    void loadScalaFile(const juce::File &f);
+    void loadKbmFile(const juce::File &f);
+    void loadTunFile(const juce::File &f);
+    void resetCustomTuning();
+    void refreshPatchBankIndex();
+    bool loadPatchRecord(const suite::PatchRecord &r);
+    void loadInitPatch();
+    void revertCurrentPatch();
+    void randomizeUnlocked(float amount01);
+    void copyPatchToClipboard();
+    bool pastePatchFromClipboard();
+    void triggerAuditionChord();
+    void captureUndoSnapshot(const juce::String &tag = {});
+    bool performUndo();
+    bool performRedo();
+    void selectAbSlot(int slot);
+    void copyAbToOther();
+    void setMasterVolumeDb(float db);
+    void setLimiterMode(suite::SafetyLimiter::Mode m);
+    void setLockMasterSection(bool locked);
+    void togglePostFxBypass();
+    void clearClipIndicator() noexcept { clearClipPending.store(true, std::memory_order_relaxed); }
+    juce::File writeCapturedWavTemp();
+    juce::File writeArpMidiTemp();
+    bool exportCurrentPresetSyx(const juce::File &dest) const;
+    bool exportUserPatchesZip(const juce::File &dest) const;
+    void createUserBankFolder(const juce::String &bankName);
+    void renameUserBankFolder(const juce::String &bankId, const juce::String &newName);
+    void duplicateUserBankFolder(const juce::String &bankId);
+    void deleteUserBankFolder(const juce::String &bankId);
+
+    std::atomic<float> outPeakL{0.0f}, outPeakR{0.0f}, outGrDb{0.0f}, cpuLoadNow{0.0f};
+    std::atomic<bool> outClipped{false};
+
 private:
+    struct PendingPatch {
+        sp::Program prog;
+        bool resetHpf = false;
+    };
+    struct TuningSnapshot {
+        float cents[128] = {};
+        float masterCents = 0.0f;
+        bool custom = false;
+    };
     sp::Engine engine;
     juce::RangedAudioParameter *params[sp::NPARAM] = {};
     std::atomic<float> *raw[sp::NPARAM] = {};
@@ -94,10 +155,14 @@ private:
     std::vector<float> extBuf = std::vector<float>(512);
     std::atomic<bool> panicNow{false};
 
-    mutable juce::SpinLock progLock;
-    std::vector<Entry> programs;                     // swapped under progLock: a program change reads it
-    sp::Program pending, live;
-    std::atomic<bool> pendingSet{false}, pendingResetHpf{false};
+    // Lock-free UI <-> Audio program state (zero SpinLock in processBlock)
+    std::vector<Entry> programs;
+    std::vector<std::unique_ptr<std::vector<sp::Program>>> bankSnapshots;
+    std::atomic<const std::vector<sp::Program> *> rtPrograms{nullptr};
+    std::atomic<int> totalPrograms{0};
+    sp::Program live;
+    sp::Program cleanProgram;
+    suite::SpscRing<PendingPatch, 8> pendingProgFifo;
     // A program change sets the engine at once; the host follows on the message thread.
     std::atomic<int> pcProgram{-1};
     std::atomic<uint32_t> pcSeq{0}, pcDone{0};
@@ -105,6 +170,27 @@ private:
     // A chart CC's value until the host parameter has it; -1: none.
     std::array<std::atomic<int>, sp::NPARAM> ccFollow;
     std::atomic<float> ccVolume{-1.0f};
+
+    suite::TripleBuffer<suite::RtSettings> rtSettingsBuf;
+    suite::TripleBuffer<TuningSnapshot> rtTuningBuf;
+    suite::TuningTable tuningTable;
+    suite::MtsEspClient mtsClient;
+    suite::SafetyLimiter safetyLimiter;
+    suite::PostFxRack postFxRack;
+    std::atomic<bool> clearClipPending{false};
+    std::atomic<bool> auditionPending{false};
+    int auditionSamplesLeft = 0;
+    bool auditionActive = false;
+    double currentSampleRate = 48000.0;
+    juce::AudioBuffer<float> captureRing;
+    std::atomic<int> captureWritePos{0};
+    bool applyingState = false;
+    juce::String patchClipboardHex;
+    void publishRtSettings();
+    void updateTuningSnapshot();
+    juce::MemoryBlock captureFullStateBlob() const;
+    void applyFullStateBlob(const juce::MemoryBlock &mb);
+    static uint64_t computePresetHash(const sp::Program &p);
 
     // SysEx from the audio thread and from a MIDI thread, read on the message thread
     struct Sysex {

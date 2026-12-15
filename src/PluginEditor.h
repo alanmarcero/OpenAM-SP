@@ -12,11 +12,14 @@
 #pragma once
 #include "PluginProcessor.h"
 #include "ui/Look.h"
+#include "suite/ExtendedSettingsDialog.h"
+#include "suite/PatchBrowserComponent.h"
+#include "suite/SuiteToolbar.h"
 
 class SpPanel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 1858, H = 790;          // the face, ears and lower Little Phatty keyboard deck (spui::MM a mm)
+    static constexpr int W = 1858, H = 790, H_NO_KB = 512;          // the face, ears and lower Little Phatty keyboard deck (spui::MM a mm)
     static constexpr int VOLUME = sp::NPARAM;        // the "volume" parameter, after the others
     enum { FRONT, EDIT };
     // Menu results, and the menus (RECEIVE and PORTS light their key while open)
@@ -47,6 +50,7 @@ public:
     int page = FRONT;
     int selected[4] = {sp::P_MOD_RATE, sp::P_OSC1_WAVE, sp::P_CUTOFF, sp::P_VOL_A};   // what each FRONT knob edits
     int menuOpen = NO_MENU;
+    int lastTouchedParam() const noexcept { return shownParam; }
     juce::Component::SafePointer<juce::AlertWindow> dialog;
 
 private:
@@ -75,17 +79,40 @@ private:
     juce::String msg;
 };
 
-class SpEditor : public juce::AudioProcessorEditor
+class SpEditor : public juce::AudioProcessorEditor,
+                 public juce::FileDragAndDropTarget,
+                 private juce::Timer
 {
 public:
+    static constexpr int kToolbarH = suite::SuiteToolbar::kBarHeight;
+    static constexpr int kHoverBarH = suite::HoverInfoBar::kBarHeight;
+
     explicit SpEditor(SpProcessor &);
     ~SpEditor() override;
     void resized() override;
+    bool keyPressed(const juce::KeyPress &key) override;
+    bool isInterestedInFileDrag(const juce::StringArray &files) override;
+    void filesDropped(const juce::StringArray &files, int x, int y) override;
 
 private:
+    void timerCallback() override;
+    void applyZoomScale(float scale);
+    void applyKeyboardVisible(bool visible);
+    void applyTheme(suite::UiTheme theme);
+    void updateHoverBarFromMouse();
+    void toggleBrowser();
+    void toggleSettings();
+
     SpProcessor &proc;
     juce::SharedResourcePointer<spui::UiResources> resources;   // before the panel, so it is freed after it
     SpPanel panel;
+    suite::SuiteToolbar toolbar;
+    suite::HoverInfoBar hoverBar;
+    std::unique_ptr<suite::PatchBrowserComponent> browserOverlay;
+    std::unique_ptr<suite::ExtendedSettingsDialog> settingsOverlay;
+    std::unique_ptr<juce::FileChooser> fileChooser;
+    juce::TooltipWindow tooltipWindow{this, 450};
+    int currentPanelH = SpPanel::H;
     bool sized = false;                              // the constructor's first resizes are not remembered
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SpEditor)
 };
