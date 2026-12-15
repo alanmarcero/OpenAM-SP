@@ -821,4 +821,169 @@ void drawReadout(juce::Graphics &g, juce::Rectangle<float> r, const juce::String
     g.drawRoundedRectangle(w.reduced(0.1f), 0.45f, 0.2f);
     drawText(g, text, {w.getCentreX(), w.getCentreY() + 0.95f}, Face::menu, 1.9f, screen.withAlpha(0.92f), 0, w.getWidth() - 1.6f);
 }
+
+void drawKeyboardDeck(juce::Graphics &g, float upperH, float totalH, juce::Rectangle<float> pitchSlot,
+                      juce::Rectangle<float> modSlot, juce::Rectangle<float> kbWell)
+{
+    using namespace juce;
+    const float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
+    const Rectangle<float> deck(0.0f, upperH, FACE_W, totalH - upperH);
+    g.setGradientFill(ColourGradient(Colour(0xff1e1e20), 0.0f, deck.getY(), Colour(0xff141416), 0.0f, deck.getBottom(), false));
+    g.fillRect(deck);
+    g.setFillType(FillType(get().stipple, AffineTransform::scale(1.0f / sc).translated(-EAR, 0.0f)));
+    g.fillRect(deck);
+
+    // Angled Little Phatty panel-to-keybed hinge crease
+    g.setColour(Colour(0xff080809));
+    g.fillRect(snapped({0.9f, upperH, 429.3f, 1.6f}, sc));
+    g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), 0.0f, upperH + 1.6f, Colours::transparentBlack, 0.0f, upperH + 4.4f, false));
+    g.fillRect(Rectangle<float>(0.9f, upperH + 1.6f, 429.3f, 2.8f));
+    g.setColour(Colours::white.withAlpha(0.09f));
+    g.fillRect(snapped({0.9f, upperH + 1.6f, 429.3f, 0.3f}, sc));
+
+    // Continuous side end-plate trim and bottom chassis lip
+    g.setColour(Colour(0xff2a2a2c));
+    g.fillRect(Rectangle<float>(0.0f, upperH, 0.9f, deck.getHeight()));
+    g.fillRect(Rectangle<float>(430.2f, upperH, 1.6f, deck.getHeight()));
+    g.setColour(Colour(0xff56565a));
+    g.fillRect(Rectangle<float>(0.0f, upperH, 0.3f, deck.getHeight()));
+    g.setColour(Colours::black.withAlpha(0.5f));
+    g.fillRect(Rectangle<float>(430.2f, upperH, 0.25f, deck.getHeight()));
+    g.fillRect(Rectangle<float>(0.9f, totalH - 0.8f, 429.3f, 0.8f));
+
+    // Little Phatty Stage II left-hand controller deck inset
+    const auto lhcp = snapped({7.5f, upperH + 4.4f, 84.0f, totalH - upperH - 10.6f}, sc);
+    g.setGradientFill(ColourGradient(Colour(0xff18181a), lhcp.getX(), lhcp.getY(), Colour(0xff101012), lhcp.getRight(), lhcp.getBottom(), false));
+    g.fillRoundedRectangle(lhcp, 1.6f);
+    g.setColour(Colours::white.withAlpha(0.08f));
+    g.drawRoundedRectangle(lhcp.reduced(0.15f), 1.5f, 0.3f);
+    g.setColour(Colours::black.withAlpha(0.65f));
+    g.drawRoundedRectangle(lhcp.expanded(0.15f), 1.7f, 0.35f);
+
+    // Authentic Moog Little Phatty white silkscreened tapered scales beside each wheel slot
+    const float pScaleX = pitchSlot.getX() - 3.0f;
+    Path pitchScale;
+    pitchScale.addTriangle(pScaleX - 0.7f, pitchSlot.getY() + 1.0f, pScaleX + 0.7f, pitchSlot.getY() + 1.0f, pScaleX, pitchSlot.getCentreY() - 2.2f);
+    pitchScale.addTriangle(pScaleX - 0.7f, pitchSlot.getBottom() - 1.0f, pScaleX + 0.7f, pitchSlot.getBottom() - 1.0f, pScaleX, pitchSlot.getCentreY() + 2.2f);
+    g.setColour(col::print.withAlpha(0.88f));
+    g.fillPath(pitchScale);
+    g.fillRect(snapped({pScaleX - 1.1f, pitchSlot.getCentreY() - 0.25f, 2.2f, 0.5f}, sc));
+
+    const float mScaleX = modSlot.getRight() + 3.0f;
+    Path modScale;
+    modScale.startNewSubPath(mScaleX - 0.9f, modSlot.getY() + 1.0f);
+    modScale.lineTo(mScaleX + 0.9f, modSlot.getY() + 1.0f);
+    modScale.lineTo(mScaleX + 0.18f, modSlot.getBottom() - 1.0f);
+    modScale.lineTo(mScaleX - 0.18f, modSlot.getBottom() - 1.0f);
+    modScale.closeSubPath();
+    g.fillPath(modScale);
+
+    // Crisp Jost labels matching the upper Slim Phatty legends
+    const float labelY = pitchSlot.getBottom() + 5.6f;
+    drawText(g, "PITCH", {pitchSlot.getCentreX(), labelY}, Face::label, 2.25f, col::ink);
+    drawText(g, "MOD", {modSlot.getCentreX(), labelY}, Face::label, 2.25f, col::ink);
+
+    // Recessed keybed surround bezel
+    const auto kbFrame = snapped(kbWell.expanded(0.9f), sc);
+    g.setColour(Colour(0xff060607));
+    g.fillRoundedRectangle(kbFrame, 1.1f);
+    g.setColour(Colours::white.withAlpha(0.11f));
+    g.fillRect(snapped({kbFrame.getX() + 0.8f, kbFrame.getBottom() - 0.15f, kbFrame.getWidth() - 1.6f, 0.3f}, sc));
+}
+
+void drawPhattyWheel(juce::Graphics &g, juce::Rectangle<float> slot, float value, bool isPitch, bool dragging)
+{
+    using namespace juce;
+    const float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
+    const auto well = snapped(slot, sc);
+    const float v = jlimit(0.0f, 1.0f, value);
+    const float glowBoost = dragging ? 1.16f : (isPitch ? 0.94f + 0.22f * std::abs(v - 0.5f) * 2.0f : 0.80f + 0.34f * v);
+
+    // Recessed matte bezel around the wheel opening
+    const auto outer = well.expanded(1.0f);
+    g.setColour(Colour(0xff09090b));
+    g.fillRoundedRectangle(outer, 1.8f);
+    g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.8f), outer.getX(), outer.getY(),
+                                     Colours::white.withAlpha(0.14f), outer.getRight(), outer.getBottom(), false));
+    g.drawRoundedRectangle(outer.reduced(0.15f), 1.65f, 0.35f);
+
+    // Deep dark wheel slot cavity
+    g.setColour(Colour(0xff050506));
+    g.fillRoundedRectangle(well, 1.3f);
+
+    // Iconic Moog Little Phatty Stage II warm amber-orange internal LED backlighting glowing along both sides
+    const float crestY = well.getBottom() - well.getHeight() * (0.18f + 0.64f * v);
+    {
+        Graphics::ScopedSaveState ss(g);
+        Path clip;
+        clip.addRoundedRectangle(well.reduced(0.25f), 1.1f);
+        g.reduceClipRegion(clip);
+
+        const Colour amberHot(0xffffcf78), amberMid(0xffff7818), amberDeep(0xff8c2004);
+        ColourGradient sideGlow(amberHot.withAlpha(jmin(1.0f, 0.88f * glowBoost)), well.getCentreX(), crestY,
+                                amberDeep.withAlpha(0.18f), well.getCentreX(), well.getY(), false);
+        sideGlow.addColour(0.38, amberMid.withAlpha(jmin(1.0f, 0.72f * glowBoost)));
+        g.setGradientFill(sideGlow);
+        g.fillRect(well.reduced(0.35f, 0.6f));
+
+        ColourGradient bottomGlow(amberHot.withAlpha(jmin(1.0f, 0.88f * glowBoost)), well.getCentreX(), crestY,
+                                  amberDeep.withAlpha(0.16f), well.getCentreX(), well.getBottom(), false);
+        bottomGlow.addColour(0.42, amberMid.withAlpha(jmin(1.0f, 0.68f * glowBoost)));
+        g.setGradientFill(bottomGlow);
+        g.fillRect(well.reduced(0.35f, 0.6f));
+
+        // Molded matte charcoal rubberized Moog wheel drum with glowing translucent amber side piping
+        const auto drum = well.reduced(1.55f, 1.0f);
+        ColourGradient drumVert(Colour(0xff141417), drum.getX(), drum.getY(), Colour(0xff101012), drum.getX(), drum.getBottom(), false);
+        drumVert.addColour(0.24, Colour(0xff34353a));
+        drumVert.addColour(0.48, Colour(0xff4a4b52));
+        drumVert.addColour(0.74, Colour(0xff27282c));
+        g.setGradientFill(drumVert);
+        g.fillRoundedRectangle(drum, 1.0f);
+
+        // Subtle horizontal specular contour across drum width + warm amber edge bounce from translucent flanks
+        ColourGradient drumEdge(amberHot.withAlpha(0.78f), drum.getX(), drum.getCentreY(),
+                                amberHot.withAlpha(0.86f), drum.getRight(), drum.getCentreY(), false);
+        drumEdge.addColour(0.14, Colours::transparentBlack);
+        drumEdge.addColour(0.86, Colours::transparentBlack);
+        g.setGradientFill(drumEdge);
+        g.fillRoundedRectangle(drum, 1.0f);
+
+        // Fine cylindrical perspective ribs rotating with wheel angle
+        const float travelAngle = (v - 0.5f) * 1.15f;
+        for (int i = -10; i <= 10; i++) {
+            const float a = (float)i * 0.135f - travelAngle;
+            if (std::abs(a) > 1.38f)
+                continue;
+            const float ry = drum.getCentreY() + std::sin(a) * drum.getHeight() * 0.47f;
+            const float cosA = std::cos(a);
+            g.setColour(Colours::black.withAlpha(0.24f * cosA));
+            g.fillRect(drum.getX() + 0.9f, ry, drum.getWidth() - 1.8f, 0.28f);
+            g.setColour(Colours::white.withAlpha(0.06f * cosA));
+            g.fillRect(drum.getX() + 0.9f, ry + 0.28f, drum.getWidth() - 1.8f, 0.22f);
+        }
+
+        // Concave Moog finger scoop & bright illuminated center marker
+        const auto scoop = Rectangle<float>(drum.getWidth() - 1.0f, 4.8f).withCentre({drum.getCentreX(), crestY});
+        ColourGradient scoopGrad(Colour(0xff0b0b0d), scoop.getX(), scoop.getY(),
+                                 Colour(0xff52535b), scoop.getX(), scoop.getBottom(), false);
+        scoopGrad.addColour(0.45, Colour(0xff18181c));
+        g.setGradientFill(scoopGrad);
+        g.fillRoundedRectangle(scoop, 1.1f);
+        g.setColour(amberHot.withAlpha(dragging ? 0.95f : 0.72f));
+        g.fillRect(scoop.getX() + 0.8f, crestY - 0.35f, scoop.getWidth() - 1.6f, 0.7f);
+        g.setColour(Colours::black.withAlpha(0.55f));
+        g.drawRoundedRectangle(scoop, 1.1f, 0.25f);
+
+        // Soft top/bottom slot shadow falloff for cylindrical depth
+        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.76f), 0.0f, well.getY(), Colours::transparentBlack, 0.0f, well.getY() + 7.5f, false));
+        g.fillRect(well.withHeight(7.5f));
+        g.setGradientFill(ColourGradient(Colours::transparentBlack, 0.0f, well.getBottom() - 7.5f, Colours::black.withAlpha(0.82f), 0.0f, well.getBottom(), false));
+        g.fillRect(well.withTop(well.getBottom() - 7.5f));
+    }
+
+    // Subtle glowing amber spill cast just onto the slot's inner lips
+    g.setColour(Colour(0xffff8a28).withAlpha(0.24f * glowBoost));
+    g.drawRoundedRectangle(well.reduced(0.15f), 1.25f, 0.35f);
+}
 } // namespace spui

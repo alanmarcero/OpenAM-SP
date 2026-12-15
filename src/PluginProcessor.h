@@ -51,7 +51,10 @@ public:
 
     std::atomic<int> voicesNow{0};
     std::atomic<float> lfoNow{0.0f}, filterEgNow{0.0f}, volumeEgNow{0.0f};
+    std::atomic<float> pitchBendNow{0.0f}, modWheelNow{0.0f};
     std::atomic<bool> arpNow{false};
+    juce::MidiKeyboardState keyboardState;
+    juce::MidiMessageCollector uiMidi;
     std::atomic<float> uiScale{0.75f};
     std::atomic<bool> uiScaleSet{false};
 
@@ -98,7 +101,7 @@ private:
     // A program change sets the engine at once; the host follows on the message thread.
     std::atomic<int> pcProgram{-1};
     std::atomic<uint32_t> pcSeq{0}, pcDone{0};
-    int bankMsb = 0, bankLsb = 0;
+    int bankMsb = 0, bankLsb = 0, modWheelMsb = 0;
     // A chart CC's value until the host parameter has it; -1: none.
     std::array<std::atomic<int>, sp::NPARAM> ccFollow;
     std::atomic<float> ccVolume{-1.0f};

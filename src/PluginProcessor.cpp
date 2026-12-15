@@ -438,6 +438,7 @@ bool SpProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 
 void SpProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
+    uiMidi.reset(sampleRate);
     engine.prepare(sampleRate);
     extBuf.assign((size_t)juce::jmax(samplesPerBlock, 512), 0.0f);
     const Program cur = currentProgram();
@@ -476,7 +477,9 @@ void SpProcessor::setEngineProgram(const Program &p, bool resetHpf)
         return;
     // Loading the mod wheel from w89 is a guess (docs/SYSEX.md).
     const int w89 = ~(p.raw.b[89] << 4 | p.raw.b[90] >> 4) & 0xFFF;
-    engine.modWheel((float)w89 / 4095.0f);
+    const float mw = (float)w89 / 4095.0f;
+    engine.modWheel(mw);
+    modWheelNow.store(mw, std::memory_order_relaxed);
 }
 
 void SpProcessor::sendParams()
@@ -538,7 +541,9 @@ void SpProcessor::handleMidi(const juce::MidiMessage &m)
         return;
     }
     if (m.isPitchWheel()) {
-        engine.bend((float)(m.getPitchWheelValue() - 8192) / 8192.0f);
+        const float bend = (float)(m.getPitchWheelValue() - 8192) / 8192.0f;
+        engine.bend(bend);
+        pitchBendNow.store(bend, std::memory_order_relaxed);
         return;
     }
     if (m.isProgramChange()) {
@@ -565,6 +570,12 @@ void SpProcessor::handleMidi(const juce::MidiMessage &m)
     // A mapping on CC n also takes its LSB, CC n + 32, from the chart.
     if (cc >= 32 && cc < 64 && midiCc.hasMapping(cc - 32))
         return;
+    if (cc == 1) {
+        modWheelMsb = v;
+        modWheelNow.store((float)(v << 7 | v) / 16383.0f, std::memory_order_relaxed);
+    }
+    if (cc == 33)
+        modWheelNow.store((float)(modWheelMsb << 7 | v) / 16383.0f, std::memory_order_relaxed);
     const int p = engine.controller(cc, v);
     if (p < 0)
         return;
@@ -590,8 +601,10 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         setEngineProgram(p, resetHpf);
     }
     sendParams();
-    if (panicNow.exchange(false))
+    if (panicNow.exchange(false)) {
         engine.panic();
+        keyboardState.allNotesOff(0);
+    }
 
     double bpm = 120.0, ppq = 0.0;
     bool playing = false;
@@ -602,6 +615,9 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             playing = pos->getIsPlaying();
         }
     engine.host(playing, ppq, bpm);
+
+    uiMidi.removeNextBlockOfMessages(midi, n);
+    keyboardState.processNextMidiBuffer(midi, 0, n, true);
 
     // Channel 0 holds the external input, so the engine gets a copy.
     int done = 0;
