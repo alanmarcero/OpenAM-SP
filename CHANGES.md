@@ -4,6 +4,9 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.2.3
+- Add Moog Little Phatty Stage II-inspired lower keyboard deck (1858 x 790) with 37-key onscreen keyboard (C2-C5), translucent amber-backlit spring-return PITCH wheel, and latching MOD wheel synced with incoming MIDI and host controller messages.
+
 ## 0.2.2
 - Unify parameter locking across every parameter under a single Right/Alt-click `Lock Param` menu item.
 - Add CC Assignment and Value submenus to control right-click menus.

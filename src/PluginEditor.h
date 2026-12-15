@@ -16,7 +16,7 @@
 class SpPanel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 1858, H = 512;          // the face and both ears, in panel units (spui::MM a mm)
+    static constexpr int W = 1858, H = 790;          // the face, ears and lower Little Phatty keyboard deck (spui::MM a mm)
     static constexpr int VOLUME = sp::NPARAM;        // the "volume" parameter, after the others
     enum { FRONT, EDIT };
     // Menu results, and the menus (RECEIVE and PORTS light their key while open)

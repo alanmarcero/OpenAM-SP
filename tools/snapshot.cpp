@@ -247,6 +247,39 @@ int main(int argc, char **argv)
         }
         std::printf("  %d of %d parameters have a control that moves them\n", params.size() - missing, params.size());
         check(missing == 0 && params.size() == NPARAM + 1, "every parameter and the volume has a control");
+        // Verify Pitch wheel, Mod wheel, and 37-key keyboard interaction
+        auto *pw = panel->findChildWithID("wheel:pitch");
+        auto *mw = panel->findChildWithID("wheel:mod");
+        auto *kb = panel->findChildWithID("keyboard:moog");
+        check(pw != nullptr && mw != nullptr && kb != nullptr, "pitch wheel, mod wheel, and 37-key keyboard exist");
+        if (pw != nullptr && mw != nullptr && kb != nullptr) {
+            const auto t = juce::Time::getCurrentTime();
+            const auto pwMid = pw->getLocalBounds().getCentre().toFloat();
+            pw->mouseDown(juce::MouseEvent(src, pwMid, left, 0.0f, 0, 0, 0, 0, pw, pw, t, pwMid, t, 1, false));
+            pw->mouseDrag(juce::MouseEvent(src, pwMid.translated(0.0f, -50.0f), left, 0.0f, 0, 0, 0, 0, pw, pw, t, pwMid, t, 1, true));
+            const float bent = proc.pitchBendNow.load();
+            pw->mouseUp(juce::MouseEvent(src, pwMid.translated(0.0f, -50.0f), left, 0.0f, 0, 0, 0, 0, pw, pw, t, pwMid, t, 1, false));
+            const float centered = proc.pitchBendNow.load();
+            check(bent > 0.25f && std::abs(centered) < 0.01f, "pitch wheel bends up on drag and spring-returns to center on release");
+
+            const auto mwMid = mw->getLocalBounds().getCentre().toFloat();
+            mw->mouseDown(juce::MouseEvent(src, mwMid, left, 0.0f, 0, 0, 0, 0, mw, mw, t, mwMid, t, 1, false));
+            mw->mouseDrag(juce::MouseEvent(src, mwMid.translated(0.0f, -60.0f), left, 0.0f, 0, 0, 0, 0, mw, mw, t, mwMid, t, 1, true));
+            mw->mouseUp(juce::MouseEvent(src, mwMid.translated(0.0f, -60.0f), left, 0.0f, 0, 0, 0, 0, mw, mw, t, mwMid, t, 1, false));
+            const float modHeld = proc.modWheelNow.load();
+            mw->mouseDoubleClick(juce::MouseEvent(src, mwMid, left, 0.0f, 0, 0, 0, 0, mw, mw, t, mwMid, t, 2, false));
+            check(modHeld > 0.25f && proc.modWheelNow.load() < 0.01f, "mod wheel holds value on release and resets on double-click");
+
+            const juce::Point<float> keyPt((float)kb->getWidth() * 0.35f, (float)kb->getHeight() * 0.82f);
+            kb->mouseDown(juce::MouseEvent(src, keyPt, left, 0.0f, 0, 0, 0, 0, kb, kb, t, keyPt, t, 1, false));
+            float kbPeak = 0.0f;
+            for (int b = 0; b < 30; b++)
+                kbPeak = juce::jmax(kbPeak, block({}));
+            kb->mouseUp(juce::MouseEvent(src, keyPt, left, 0.0f, 0, 0, 0, 0, kb, kb, t, keyPt, t, 1, false));
+            for (int b = 0; b < 10; b++)
+                block({});
+            check(kbPeak > 0.01f, "clicking the 37-key keyboard sounds audio through processBlock");
+        }
         for (int i = 0; i < params.size(); i++)
             params[i]->setValueNotifyingHost(saved[(size_t)i]);
         std::copy(savedSelection, savedSelection + 4, panel->selected);
@@ -269,6 +302,10 @@ int main(int argc, char **argv)
         proc.lfoNow = 1.0f;                          // the LFO's top; no block runs after this
         proc.filterEgNow = 0.7f;
         proc.volumeEgNow = 0.45f;
+        proc.modWheelNow = 0.65f;
+        proc.keyboardState.noteOn(1, 48, 0.85f);
+        proc.keyboardState.noteOn(1, 55, 0.85f);
+        proc.keyboardState.noteOn(1, 60, 0.85f);
         panel->touch(P_CUTOFF);
     }
     panel->poll();
