@@ -282,6 +282,24 @@ int main(int argc, char **argv)
     std::printf("wrote %s (%d x %d, scale %.2f%s%s)\n", f.getFullPathName().toRawUTF8(), img.getWidth(), img.getHeight(), scale,
                 lit ? ", lit" : "", editPage ? ", EDIT" : "");
     ed.reset();
+    {
+        const auto stateFile = juce::File::getSpecialLocation(juce::File::tempDirectory)
+            .getChildFile("openam-sp-last-session-test.bin");
+        stateFile.deleteFile();
+        {
+            SpProcessor p1;
+            p1.lastSessionForTesting().enableForTesting(stateFile);
+            p1.setCurrentProgram(7);
+            p1.setValue(P_CUTOFF, 1234);
+            p1.setValue(P_HPF, 1500);
+        }
+        SpProcessor p2;
+        p2.lastSessionForTesting().enableForTesting(stateFile);
+        check(stateFile.existsAsFile() && p2.getCurrentProgram() == 7
+                  && p2.value(P_CUTOFF) == 1234 && p2.value(P_HPF) == 1500,
+              "LastSessionState recalls preset, cutoff edit, and HPF across restart");
+        stateFile.deleteFile();
+    }
     sizeFile.deleteFile();
     if (sizeSaved)
         sizeFile.replaceWithText(savedSize);

@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include "Engine.h"
+#include "suite/LastSessionState.h"
 #include "suite/MidiCcMapping.h"
 
 class SpProcessor : public juce::AudioProcessor, private juce::Timer, private juce::MidiInputCallback
@@ -45,6 +46,8 @@ public:
     int value(int p) const;                          // a mapped CC's value, else the host's
     void setValue(int p, int v);                     // one gesture, from the editor
     void panic() { panicNow.store(true); }
+    void markSessionStateDirty() noexcept { lastSession.markDirty(); }
+    suite::LastSessionState &lastSessionForTesting() noexcept { return lastSession; }
 
     std::atomic<int> voicesNow{0};
     std::atomic<float> lfoNow{0.0f}, filterEgNow{0.0f}, volumeEgNow{0.0f};
@@ -124,6 +127,8 @@ private:
     void timerCallback() override;
     void handleIncomingMidiMessage(juce::MidiInput *, const juce::MidiMessage &m) override;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+
+    suite::LastSessionState lastSession{*this, "OpenAM-SP"};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SpProcessor)
 };
