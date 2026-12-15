@@ -52,7 +52,7 @@ juce_add_plugin(OpenAMSP
     FORMATS ${FORMATS}
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
-    NEEDS_MIDI_OUTPUT FALSE
+    NEEDS_MIDI_OUTPUT TRUE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
@@ -98,6 +98,12 @@ target_link_libraries(OpenAMSP
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/OpenAMSuite.cmake")
+openam_configure_audio_drivers(OpenAMSP)
+openam_attach_low_latency_standalone(OpenAMSP "${CMAKE_CURRENT_SOURCE_DIR}/src/suite/LowLatencyStandaloneApp.cpp")
+openam_add_clap_target(OpenAMSP "com.alanmarcero.openamsp" instrument synthesizer analog mono stereo)
+openam_sign_macos_bundles(OpenAMSP)
+
 # The host check and a picture of the editor, without a window (tools/snapshot.cpp): -DOPENAMSP_SNAPSHOT=ON
 option(OPENAMSP_SNAPSHOT "build OpenAmSpShot" OFF)
 if(OPENAMSP_SNAPSHOT)
@@ -107,6 +113,20 @@ if(OPENAMSP_SNAPSHOT)
     target_compile_definitions(OpenAmSpShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
         JucePlugin_Build_Standalone=0 JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(OpenAmSpShot PRIVATE OpenAMSPData juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(openamsp_sysex_test tests/sysex_test.c dsp/sysex.c)
+    add_test(NAME openamsp_sysex_test COMMAND openamsp_sysex_test "${CMAKE_CURRENT_SOURCE_DIR}/presets/Alan-M_Moog_Phatty_Rev1.syx")
+
+    add_executable(openamsp_engine_tests tests/engine_tests.cpp dsp/Engine.cpp dsp/Params.cpp dsp/sysex.c)
+    target_include_directories(openamsp_engine_tests PRIVATE dsp)
+    add_test(NAME openamsp_engine_tests COMMAND openamsp_engine_tests "${CMAKE_CURRENT_SOURCE_DIR}/presets/Alan-M_Moog_Phatty_Rev1.syx")
+
+    if(OPENAMSP_SNAPSHOT)
+        add_test(NAME openamsp_host_shot COMMAND OpenAmSpShot "${CMAKE_BINARY_DIR}/openamsp_ctest_shot.png" 0.75)
+    endif()
 endif()
 
 # The calibration recording compared with the plugin's render (tools/compare.cpp): -DOPENAMSP_COMPARE=ON
