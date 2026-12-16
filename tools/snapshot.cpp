@@ -230,6 +230,23 @@ int main(int argc, char **argv)
         const bool extOk = proc.extendedSettings.rt.ignoreProgramChange && proc.extendedSettings.rt.mpeEnabled
             && proc.extendedSettings.rt.postFx.enabled
             && proc.extendedSettings.rt.limiterMode == static_cast<int>(suite::SafetyLimiter::Mode::Brickwall);
+        // Regression: lockMasterSection preserves master volume & limiter across setStateInformation()
+        proc.setMasterVolumeDb(-4.0f);
+        proc.setLimiterMode(suite::SafetyLimiter::Mode::SoftClip);
+        proc.setLockMasterSection(true);
+        if (auto *vp = proc.apvts.getParameter("volume"))
+            vp->setValueNotifyingHost(0.38f);
+        proc.setStateInformation(st.getData(), (int)st.getSize());
+        const float lockedVol = proc.apvts.getParameter("volume") != nullptr
+                                    ? proc.apvts.getParameter("volume")->getValue()
+                                    : 0.0f;
+        check(proc.extendedSettings.rt.lockMasterSection
+                  && std::abs(proc.extendedSettings.rt.masterVolumeDb - (-4.0f)) < 0.01f
+                  && proc.extendedSettings.rt.limiterMode == static_cast<int>(suite::SafetyLimiter::Mode::SoftClip)
+                  && std::abs(lockedVol - 0.38f) < 0.01f,
+              "lockMasterSection preserves master volume & limiter across setStateInformation()");
+        proc.setLockMasterSection(false);
+        proc.setStateInformation(st.getData(), (int)st.getSize());
         es.rt.ignoreProgramChange = false;
         es.rt.mpeEnabled = false;
         es.rt.postFx.enabled = false;

@@ -864,6 +864,12 @@ void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
         auto suppressDirty = lastSession.suppressMarkingDirty();
         applyingState = true;
 
+        const bool prevLock = extendedSettings.rt.lockMasterSection;
+        const float prevMasterDb = extendedSettings.rt.masterVolumeDb;
+        const int prevLimiterMode = extendedSettings.rt.limiterMode;
+        const float prevCeilingDb = extendedSettings.rt.limiterCeilingDb;
+        const float prevVolNorm = volumeParam != nullptr ? volumeParam->getValue() : 0.7f;
+
         juce::MemoryBlock mb;
         if (auto *pe = xml->getChildByName("PRESET")) {
             mb.loadFromHexString(pe->getStringAttribute("data"));
@@ -872,10 +878,10 @@ void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
         if (auto *extXml = xml->getChildByName("OpenAMExtendedSettings")) {
             suite::ExtendedSettings restored;
             restored.fromXml(extXml);
-            if (extendedSettings.rt.lockMasterSection) {
-                restored.rt.masterVolumeDb = extendedSettings.rt.masterVolumeDb;
-                restored.rt.limiterMode = extendedSettings.rt.limiterMode;
-                restored.rt.limiterCeilingDb = extendedSettings.rt.limiterCeilingDb;
+            if (prevLock) {
+                restored.rt.masterVolumeDb = prevMasterDb;
+                restored.rt.limiterMode = prevLimiterMode;
+                restored.rt.limiterCeilingDb = prevCeilingDb;
                 restored.rt.lockMasterSection = true;
             }
             extendedSettings = restored;
@@ -895,6 +901,8 @@ void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
         uiScale = (float)(double)state.getProperty("uiScale", 0.75);
         uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
         apvts.replaceState(state);
+        if (prevLock && volumeParam != nullptr)
+            volumeParam->setValueNotifyingHost(prevVolNorm);
         if (mb.getSize() == SP_PRESET_SIZE) {
             // The preset adds the name and the bits that no parameter holds.
             Program p;
