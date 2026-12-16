@@ -714,7 +714,7 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         engine.panic();
         safetyLimiter.reset();
         postFxRack.reset();
-        keyboardState.allNotesOff(0);
+        keyboardState.reset();
     }
     if (auditionPending.exchange(false, std::memory_order_acq_rel)) {
         if (auditionActive) {
