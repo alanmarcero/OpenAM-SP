@@ -163,6 +163,8 @@ jobs:
           $o = "OpenAMSP-Windows"
           New-Item -ItemType Directory -Force $o | Out-Null
           Copy-Item -Recurse "$a/VST3/OpenAM-SP.vst3" $o/
+          if (Test-Path "$a/CLAP/OpenAM-SP.clap") { Copy-Item -Recurse "$a/CLAP/OpenAM-SP.clap" $o/ }
+          if (Test-Path "$a/Standalone/OpenAM-SP.exe") { Copy-Item "$a/Standalone/OpenAM-SP.exe" $o/ }
           Copy-Item README.md $o/
           Compress-Archive -Path $o -DestinationPath OpenAMSP-Windows.zip
 
@@ -184,7 +186,8 @@ jobs:
           o=OpenAMSP-macOS
           mkdir -p $o
           cp -R "$a/VST3/OpenAM-SP.vst3" "$a/AU/OpenAM-SP.component" "$a/Standalone/OpenAM-SP.app" $o/
-          for b in $o/*.vst3 $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
+          if [ -e "$a/CLAP/OpenAM-SP.clap" ]; then cp -R "$a/CLAP/OpenAM-SP.clap" $o/; fi
+          for b in $o/*.vst3 $o/*.component $o/*.clap $o/*.app; do [ -e "$b" ] && codesign --force --deep -s - "$b"; done
           lipo -info "$o/OpenAM-SP.vst3/Contents/MacOS/OpenAM-SP"
           cp README.md $o/
           ditto -c -k --sequesterRsrc --keepParent $o $o.zip
@@ -199,6 +202,7 @@ jobs:
           o=OpenAMSP-Linux
           mkdir -p $o
           cp -R "$a/VST3/OpenAM-SP.vst3" "$a/LV2/OpenAM-SP.lv2" "$a/Standalone/OpenAM-SP" $o/
+          if [ -e "$a/CLAP/OpenAM-SP.clap" ]; then cp -R "$a/CLAP/OpenAM-SP.clap" $o/; fi
           cp README.md $o/
           tar czf $o.tar.gz $o
 
