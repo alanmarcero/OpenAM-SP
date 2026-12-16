@@ -4,6 +4,10 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.0
+- Commercial suite upgrade: lock-free RT safety, MIDI/mono fixes, MPE, suite UI, and CLAP format.
+- Package CLAP in CI and macOS .pkg, preserve locked master section on state restore, use keyboardState.reset() on panic, and fix WAV overwrite and Linux config path.
+
 ## 0.2.3
 - Add Moog Little Phatty Stage II-inspired lower keyboard deck (1858 x 790) with 37-key onscreen keyboard (C2-C5), translucent amber-backlit spring-return PITCH wheel, and latching MOD wheel synced with incoming MIDI and host controller messages.
 
