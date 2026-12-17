@@ -5,6 +5,7 @@
 #include "PluginEditor.h"
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
+#include <algorithm>
 #include <climits>
 
 using namespace sp;
@@ -12,6 +13,13 @@ using namespace sp;
 namespace
 {
 constexpr int UNSENT = INT_MIN;
+
+suite::SafetyLimiter::Mode effectiveLimiterMode(const suite::RtSettings &rt) noexcept
+{
+    if (rt.zeroLatencyMode && rt.limiterMode == static_cast<int>(suite::SafetyLimiter::Mode::Lookahead))
+        return suite::SafetyLimiter::Mode::Brickwall;
+    return static_cast<suite::SafetyLimiter::Mode>(std::clamp(rt.limiterMode, 0, 3));
+}
 
 const sp_dump_t &factoryDump()
 {
@@ -418,6 +426,10 @@ void SpProcessor::handleSysex(const uint8_t *d, size_t n)
 
 void SpProcessor::timerCallback()
 {
+    const int wantedLat = safetyLimiter.latencySamples();
+    if (getLatencySamples() != wantedLat)
+        setLatencySamples(wantedLat);
+
     const uint32_t seq = pcSeq.load();
     const int index = pcProgram.exchange(-1);
     if (index >= 0 && index < programCount())
@@ -473,6 +485,7 @@ void SpProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     uiMidi.reset(currentSampleRate);
     engine.prepare(currentSampleRate);
     safetyLimiter.prepare(currentSampleRate);
+    safetyLimiter.setMode(effectiveLimiterMode(extendedSettings.rt));
     postFxRack.prepare(currentSampleRate);
     captureRing.setSize(2, (int)(currentSampleRate * 8.0), false, true, true);
     captureWritePos.store(0, std::memory_order_relaxed);
@@ -826,7 +839,7 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     postFxRack.process(L, R, n, rt.postFx, (float)bpm);
     if (clearClipPending.exchange(false, std::memory_order_relaxed))
         safetyLimiter.clearClip();
-    safetyLimiter.setMode(static_cast<suite::SafetyLimiter::Mode>(rt.limiterMode));
+    safetyLimiter.setMode(effectiveLimiterMode(rt));
     safetyLimiter.setMasterVolumeDb(rt.masterVolumeDb);
     safetyLimiter.setCeilingDb(rt.limiterCeilingDb);
     safetyLimiter.process(L, R, n);
@@ -947,6 +960,15 @@ void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
 void SpProcessor::publishRtSettings()
 {
     rtSettingsBuf.publish(extendedSettings.rt);
+    const auto mode = effectiveLimiterMode(extendedSettings.rt);
+    safetyLimiter.setMode(mode);
+    const int lat = (mode == suite::SafetyLimiter::Mode::Lookahead)
+                        ? suite::SafetyLimiter::kLookaheadSamples
+                        : 0;
+    if (auto *mm = juce::MessageManager::getInstanceWithoutCreating(); mm == nullptr || mm->isThisTheMessageThread()) {
+        if (getLatencySamples() != lat)
+            setLatencySamples(lat);
+    }
 }
 
 void SpProcessor::updateTuningSnapshot()
