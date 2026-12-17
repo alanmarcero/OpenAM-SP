@@ -3,9 +3,6 @@
 # its downloads into it.
 name: auto release
 on:
-  push:
-    branches: [main]
-    paths: ['VERSION']
   workflow_dispatch:
 
 permissions:
