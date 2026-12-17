@@ -94,7 +94,8 @@ private:
         float lfoPhase = 0.0f, lfo = 0.0f, held = 0.0f; // held: the S-H value
         uint32_t seed = 1;
         float drift[2][2] = {};
-        float ph1 = 0.0f, ph2 = 0.0f, edge1 = 0.0f, edge2 = 0.0f, coupling = 0.0f, osc2Out = 0.0f;
+        float ph1 = 0.0f, ph2 = 0.0f, edge1 = 0.0f, edge2 = 0.0f, coupling = 0.0f, osc2Out = 0.0f, syncBlep = 0.0f;
+        bool syncSkipBlep = false;
         float pink[7] = {};
         float y[4] = {}, ty[4] = {}, fbz = 0.0f;     // the ladder filter
         HalfBand hb[2];
