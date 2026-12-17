@@ -54,14 +54,18 @@ static inline float tanhGain(float x)
 
 static inline float flushDenorm(float x) { return std::fabs(x) < 1e-20f ? 0.0f : x; }
 
-static inline float polyBlep(float t, float dt)
+static inline float polyBlep(float t, float dt, bool skipPost = false, float maxLook = 1.0f)
 {
+    if (dt <= 0.0f) return 0.0f;
     if (t < dt) {
+        if (skipPost) return 0.0f;
         const float x = t / dt;
         return x + x - x * x - 1.0f;
     }
     if (t > 1.0f - dt) {
-        const float x = (t - 1.0f) / dt;
+        const float ahead = (1.0f - t) / dt;
+        if (ahead > maxLook) return 0.0f;
+        const float x = -ahead;
         return x * x + x + x + 1.0f;
     }
     return 0.0f;
@@ -142,7 +146,7 @@ static inline float naiveMorphWave(float ph, float w)
 
 // WAVE w morphs triangle (0), saw (1/3), square (SQUARE_WAVE) and a narrowing pulse.
 // Wave modulation can close the pulse fully, and then the oscillator is silent.
-static inline float morphWave(float ph, float dt, float w)
+static inline float morphWave(float ph, float dt, float w, bool skipPostZero = false, float maxLook = 1.0f)
 {
     if (w >= SQUARE_WAVE) {
         // estimate: the pulse is 35% at CC 107 and 15% at CC 123, from one user's scope readings
@@ -150,10 +154,11 @@ static inline float morphWave(float ph, float dt, float w)
         const float pw = std::clamp(0.5f - x * (0.2385f + 0.1697f * x), 0.0f, 0.5f);
         float fall = ph + 1.0f - pw;
         if (fall >= 1.0f) fall -= 1.0f;
-        const float square = (ph < pw ? 1.0f : -1.0f) + polyBlep(ph, dt) - polyBlep(fall, dt) - (2.0f * pw - 1.0f);
+        const float square = (ph < pw ? 1.0f : -1.0f)
+            + polyBlep(ph, dt, skipPostZero, maxLook) - polyBlep(fall, dt, false, maxLook) - (2.0f * pw - 1.0f);
         return 0.85f * square;
     }
-    const float ramp = 2.0f * ph - 1.0f - polyBlep(ph, dt);
+    const float ramp = 2.0f * ph - 1.0f - polyBlep(ph, dt, skipPostZero, maxLook);
     // An analog ramp's slight curve adds a little even-harmonic content.
     const float saw = ramp + 0.07f * (ramp * ramp - 0.3333f);
     if (w < 1.0f / 3.0f) {
@@ -169,7 +174,8 @@ static inline float morphWave(float ph, float dt, float w)
     }
     float half = ph + 0.5f;
     if (half >= 1.0f) half -= 1.0f;
-    const float square = (ph < 0.5f ? 1.0f : -1.0f) + polyBlep(ph, dt) - polyBlep(half, dt);
+    const float square = (ph < 0.5f ? 1.0f : -1.0f)
+        + polyBlep(ph, dt, skipPostZero, maxLook) - polyBlep(half, dt, false, maxLook);
     return saw + (0.85f * square - saw) * (w - 1.0f / 3.0f) / (SQUARE_WAVE - 1.0f / 3.0f);
 }
 
@@ -1108,25 +1114,49 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 float oversampled[MAX_OS];
                 for (int s = 0; s < os; s++) {
                     const float raw1 = morphWave(v.ph1, dt1, w1);
-                    float raw2 = (v.syncSkipBlep ? naiveMorphWave(v.ph2, w2) : morphWave(v.ph2, dt2, w2)) + v.syncBlep;
+                    const float nextPh1 = v.ph1 + dt1;
+                    const bool wrapped = nextPh1 >= 1.0f;
+                    const float postPh1 = wrapped ? (nextPh1 - 1.0f) : nextPh1;
+                    const bool willSync = wrapped && sync;
+                    const float dSync = (willSync && dt1 > 1e-12f) ? std::clamp(postPh1 / dt1, 0.0f, 1.0f) : 0.0f;
+                    const float alphaSync = 1.0f - dSync;
+                    float raw2 = morphWave(v.ph2, dt2, w2, v.syncSkipBlep, willSync ? alphaSync : 1.0f) + v.syncBlep;
                     v.syncBlep = 0.0f;
                     v.syncSkipBlep = false;
                     const float old2 = v.ph2;
-                    v.ph1 += dt1;
+                    v.ph1 = postPh1;
                     v.ph2 += dt2;
-                    const bool wrapped = v.ph1 >= 1.0f;
-                    if (wrapped) v.ph1 -= 1.0f;
                     // SYNC restarts OSC 2 at the point within the sample where OSC 1 wrapped, with 2-point PolyBLEP.
-                    if (wrapped && sync) {
-                        const float d = dt1 > 1e-12f ? std::clamp(v.ph1 / dt1, 0.0f, 1.0f) : 0.0f;
-                        const float alpha = 1.0f - d;
-                        float ph2Before = old2 + dt2 * alpha;
-                        ph2Before -= std::floor(ph2Before);
+                    if (willSync) {
+                        const float endPh2 = old2 + dt2 * alphaSync;
+                        float ph2Before = endPh2 - std::floor(endPh2);
                         const float jump = naiveMorphWave(0.0f, w2) - naiveMorphWave(ph2Before, w2);
-                        raw2 += 0.5f * jump * d * d;
-                        v.syncBlep = -0.5f * jump * alpha * alpha;
+                        raw2 += 0.5f * jump * dSync * dSync;
+                        float postCorr = -0.5f * jump * alphaSync * alphaSync;
+                        if (dt2 > 1e-12f) {
+                            auto addEdge = [&](float edge, float dir) noexcept {
+                                const float ePos = (edge > old2) ? edge : (edge + 1.0f);
+                                if (ePos <= endPh2) {
+                                    const float u = (ePos - old2) / dt2;
+                                    if (u < 1.0f) postCorr -= dir * u * u;
+                                }
+                            };
+                            if (w2 >= SQUARE_WAVE) {
+                                const float x = (w2 - SQUARE_WAVE) / (1.0f - SQUARE_WAVE);
+                                const float pw = std::clamp(0.5f - x * (0.2385f + 0.1697f * x), 0.0f, 0.5f);
+                                addEdge(0.0f, +0.85f);
+                                addEdge(pw, -0.85f);
+                            } else if (w2 < 1.0f / 3.0f) {
+                                addEdge(0.0f, -3.0f * w2);
+                            } else {
+                                const float m = (w2 - 1.0f / 3.0f) / (SQUARE_WAVE - 1.0f / 3.0f);
+                                addEdge(0.0f, -(1.0f - m) + 0.85f * m);
+                                addEdge(0.5f, -0.85f * m);
+                            }
+                        }
+                        v.syncBlep = postCorr;
                         v.syncSkipBlep = true;
-                        v.ph2 = d * dt2;
+                        v.ph2 = dSync * dt2;
                     }
                     if (v.ph2 >= 1.0f) v.ph2 -= std::floor(v.ph2);
                     v.edge1 += (raw1 - v.edge1) * edge;
@@ -1209,6 +1239,11 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 v.coupling = flushDenorm(v.coupling);
                 v.edge1 = flushDenorm(v.edge1);
                 v.edge2 = flushDenorm(v.edge2);
+                for (int st = 0; st < 2; st++)
+                    for (int k = 0; k < HB_TAPS[st]; k++) {
+                        v.hb[st].x[k] = flushDenorm(v.hb[st].x[k]);
+                        v.hb[st].y[k] = flushDenorm(v.hb[st].y[k]);
+                    }
             }
         }
         if (!P[P_OUTPUT]) {

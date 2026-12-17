@@ -932,6 +932,54 @@ int main(int argc, char **argv)
         bool finite = true;
         for (float v : L) if (!std::isfinite(v)) finite = false;
         CHECK(finite, "OOB setParam/noteOn/prepare(0) produced non-finite output");
+
+        // Regression: hard sync at +19 st (os=2x) suppresses dangling pre-BLEP / missing pre-reset post-BLEP
+        auto syncAsrDb = [](int wave2) {
+            constexpr int kWarm = 4096, kN = 16384;
+            constexpr double kPi = 3.14159265358979323846;
+            Engine e;
+            e.setQualityOverride(1);
+            e.setParam(P_OSC1_LEVEL, 0); e.setParam(P_OSC2_LEVEL, 4095);
+            e.setParam(P_OSC1_OCT, 1); e.setParam(P_OSC2_OCT, 2);
+            e.setParam(P_OSC2_FREQ, 4095); e.setParam(P_OSC2_WAVE, wave2);
+            e.setParam(P_SYNC, 1); e.setParam(P_CUTOFF, 4095);
+            e.setParam(P_RESONANCE, 0); e.setParam(P_OVERLOAD, 0);
+            e.setParam(P_VOL_A, 0); e.setParam(P_VOL_S, 4095);
+            e.prepare(SR);
+            e.noteOn(81, 100);
+            const std::vector<float> sig = play(e, kWarm + kN);
+            std::vector<double> re(kN), im(kN, 0.0);
+            for (int i = 0; i < kN; ++i)
+                re[i] = double(sig[kWarm + i]) * 0.5 * (1.0 - std::cos(2.0 * kPi * i / (kN - 1)));
+            for (int i = 1, j = 0; i < kN; ++i) {
+                int bit = kN >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+                if (i < j) std::swap(re[i], re[j]);
+            }
+            for (int len = 2; len <= kN; len <<= 1) {
+                const double ang = -2.0 * kPi / len, wr = std::cos(ang), wi = std::sin(ang);
+                for (int i = 0; i < kN; i += len) {
+                    double ur = 1.0, ui = 0.0;
+                    for (int j = 0; j < len / 2; ++j) {
+                        const double vr = re[i + j + len / 2] * ur - im[i + j + len / 2] * ui;
+                        const double vi = re[i + j + len / 2] * ui + im[i + j + len / 2] * ur;
+                        re[i + j + len / 2] = re[i + j] - vr; im[i + j + len / 2] = im[i + j] - vi;
+                        re[i + j] += vr; im[i + j] += vi;
+                        const double nr = ur * wr - ui * wi; ui = ur * wi + ui * wr; ur = nr;
+                    }
+                }
+            }
+            double sigP = 0.0, alP = 0.0;
+            for (int k = 1; k < kN / 2; ++k) {
+                const double f = k * double(SR) / kN;
+                if (f < 200.0 || f > 20000.0) continue;
+                const double pwr = re[k] * re[k] + im[k] * im[k];
+                const double near = std::round(f / 880.0) * 880.0;
+                if (near >= 880.0 && std::abs(f - near) < 25.0) sigP += pwr; else alP += pwr;
+            }
+            return 10.0 * std::log10(alP / std::max(sigP, 1e-18));
+        };
+        const double asrSaw = syncAsrDb(1365), asrSq = syncAsrDb(2730);
+        CHECK(asrSaw < -50.0 && asrSq < -55.0, "Hard-sync +19st 2x ASR too high: saw=%.2f sq=%.2f dB", asrSaw, asrSq);
     }
     std::printf(failures ? "%d FAILED\n" : "engine: all passed\n", failures);
     return failures ? 1 : 0;
