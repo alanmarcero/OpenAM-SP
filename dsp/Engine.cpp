@@ -43,6 +43,17 @@ static inline float tanhApprox(float x)
     return c * (27.0f + c * c) / (27.0f + 9.0f * c * c);
 }
 
+// Smooth chord gain tanhApprox(x) / x in (0, 1], with no division-by-zero at x = 0.
+static inline float tanhGain(float x)
+{
+    const float ax = std::fabs(x);
+    if (ax >= 3.0f) return 1.0f / ax;
+    const float x2 = ax * ax;
+    return (27.0f + x2) / (27.0f + 9.0f * x2);
+}
+
+static inline float flushDenorm(float x) { return std::fabs(x) < 1e-20f ? 0.0f : x; }
+
 static inline float polyBlep(float t, float dt)
 {
     if (t < dt) {
@@ -112,23 +123,54 @@ static inline float halfBandDown(float *x, float *y, const float *c, int taps, f
     return 0.5f * (chain[0] + chain[1]);
 }
 
+static inline float naiveMorphWave(float ph, float w)
+{
+    if (w >= SQUARE_WAVE) {
+        const float x = (w - SQUARE_WAVE) / (1.0f - SQUARE_WAVE);
+        const float pw = std::clamp(0.5f - x * (0.2385f + 0.1697f * x), 0.0f, 0.5f);
+        return 0.85f * ((ph < pw ? 1.0f : -1.0f) - (2.0f * pw - 1.0f));
+    }
+    const float ramp = 2.0f * ph - 1.0f;
+    const float saw = ramp + 0.07f * (ramp * ramp - 0.3333f);
+    if (w < 1.0f / 3.0f) {
+        const float tri = 1.0f - 4.0f * std::fabs(ph - 0.5f);
+        return tri + (saw - tri) * 3.0f * w;
+    }
+    const float square = ph < 0.5f ? 1.0f : -1.0f;
+    return saw + (0.85f * square - saw) * (w - 1.0f / 3.0f) / (SQUARE_WAVE - 1.0f / 3.0f);
+}
+
 // WAVE w morphs triangle (0), saw (1/3), square (SQUARE_WAVE) and a narrowing pulse.
 // Wave modulation can close the pulse fully, and then the oscillator is silent.
 static inline float morphWave(float ph, float dt, float w)
 {
-    // estimate: the pulse is 35% at CC 107 and 15% at CC 123, from one user's scope readings
-    const float x = std::max(0.0f, (w - SQUARE_WAVE) / (1.0f - SQUARE_WAVE));
-    const float pw = std::clamp(0.5f - x * (0.2385f + 0.1697f * x), 0.0f, 0.5f);
+    if (w >= SQUARE_WAVE) {
+        // estimate: the pulse is 35% at CC 107 and 15% at CC 123, from one user's scope readings
+        const float x = (w - SQUARE_WAVE) / (1.0f - SQUARE_WAVE);
+        const float pw = std::clamp(0.5f - x * (0.2385f + 0.1697f * x), 0.0f, 0.5f);
+        float fall = ph + 1.0f - pw;
+        if (fall >= 1.0f) fall -= 1.0f;
+        const float square = (ph < pw ? 1.0f : -1.0f) + polyBlep(ph, dt) - polyBlep(fall, dt) - (2.0f * pw - 1.0f);
+        return 0.85f * square;
+    }
     const float ramp = 2.0f * ph - 1.0f - polyBlep(ph, dt);
     // An analog ramp's slight curve adds a little even-harmonic content.
     const float saw = ramp + 0.07f * (ramp * ramp - 0.3333f);
-    const float fall = ph + 1.0f - pw - std::floor(ph + 1.0f - pw);
-    const float square = (ph < pw ? 1.0f : -1.0f) + polyBlep(ph, dt) - polyBlep(fall, dt) - (2.0f * pw - 1.0f);
-    const float half = ph + 0.5f - std::floor(ph + 0.5f);
-    const float tri = 1.0f - 4.0f * std::fabs(ph - 0.5f) + 4.0f * dt * (polyBlamp(ph, dt) - polyBlamp(half, dt));
-    if (w < 1.0f / 3.0f) return tri + (saw - tri) * 3.0f * w;
-    if (w < SQUARE_WAVE) return saw + (0.85f * square - saw) * (w - 1.0f / 3.0f) / (SQUARE_WAVE - 1.0f / 3.0f);
-    return 0.85f * square;
+    if (w < 1.0f / 3.0f) {
+        if (w <= 0.0f) {
+            float half = ph + 0.5f;
+            if (half >= 1.0f) half -= 1.0f;
+            return 1.0f - 4.0f * std::fabs(ph - 0.5f) + 4.0f * dt * (polyBlamp(ph, dt) - polyBlamp(half, dt));
+        }
+        float half = ph + 0.5f;
+        if (half >= 1.0f) half -= 1.0f;
+        const float tri = 1.0f - 4.0f * std::fabs(ph - 0.5f) + 4.0f * dt * (polyBlamp(ph, dt) - polyBlamp(half, dt));
+        return tri + (saw - tri) * 3.0f * w;
+    }
+    float half = ph + 0.5f;
+    if (half >= 1.0f) half -= 1.0f;
+    const float square = (ph < 0.5f ? 1.0f : -1.0f) + polyBlep(ph, dt) - polyBlep(half, dt);
+    return saw + (0.85f * square - saw) * (w - 1.0f / 3.0f) / (SQUARE_WAVE - 1.0f / 3.0f);
 }
 
 Engine::Engine()
@@ -139,12 +181,16 @@ Engine::Engine()
 
 void Engine::prepare(double sr)
 {
-    sampleRate = (float)sr;
+    sampleRate = sr > 1.0 ? (float)sr : 44100.0f;
     std::copy(P, P + NPATCH, knob);
     hpfSmooth = (float)P[P_HPF];
     unisonDetuneSmooth = (float)P[P_UNISON_DETUNE];
     unisonSpreadSmooth = (float)P[P_UNISON_SPREAD];
     chunkPos = 0;
+    arpStep = NO_STEP;
+    arpDone = false;
+    arpPpq = 0.0;
+    hostSamples = 0.0;
     panic();
 }
 
@@ -156,6 +202,7 @@ void Engine::setPatch(const Program &p)
 
 void Engine::setParam(int p, int v)
 {
+    if (p < 0 || p >= NPARAM) return;
     const int value = std::clamp(v, PARAMS[p].lo, PARAMS[p].hi);
     if (value == P[p]) return;
     P[p] = value;
@@ -191,7 +238,7 @@ void Engine::setParam(int p, int v)
     nkeys = 0;
     for (int i = 0; i < count; i++) {
         noteOn(held[i].note, held[i].velocity);
-        keys[nkeys - 1].sustained = held[i].sustained;
+        if (nkeys > 0) keys[nkeys - 1].sustained = held[i].sustained;
     }
 }
 
@@ -333,7 +380,8 @@ void Engine::resizeMonoUnison(int newU)
         if (!wasIdle) continue;
         v.ph1 = std::fmod(0.618034f * (float)s, 1.0f);
         v.ph2 = std::fmod(0.381966f * (float)s, 1.0f);
-        v.dcx = v.dcy = v.hpfIc1 = v.hpfIc2 = 0.0f;
+        v.dcx = v.dcy = v.hpfIc1 = v.hpfIc2 = v.syncBlep = 0.0f;
+        v.syncSkipBlep = false;
         for (int k = 0; k < 4; k++) v.y[k] = v.ty[k] = 0.0f;
         v.fbz = 0.0f;
         v.hb[0] = v.hb[1] = HalfBand();
@@ -425,18 +473,20 @@ void Engine::monoFollow(bool legato)
 
 void Engine::noteOn(int note, int velocity)
 {
+    note = std::clamp(note, 0, 127);
+    velocity = std::clamp(velocity, 1, 127);
     // A held key struck again plays as a new note.
     release(note);
     const bool wasHeld = nkeys > 0;
-    keys[nkeys++] = {note, velocity, false};
+    if (nkeys < NKEYS) keys[nkeys++] = {note, velocity, false};
 
     if (P[P_ARP_ON]) {
         // LATCH: the first key after all keys are released starts a new list.
         if (P[P_ARP_LATCH] && !wasHeld) narp = 0;
         // The pattern starts at once, and ONCE plays its pass again.
         if (narp == 0 || arpDone) arpStep = NO_STEP;
-        if (std::none_of(arpNotes, arpNotes + narp, [note](const Key &k) { return k.note == note; }))
-            arpNotes[narp++] = keys[nkeys - 1];
+        if (narp < NKEYS && std::none_of(arpNotes, arpNotes + narp, [note](const Key &k) { return k.note == note; }))
+            arpNotes[narp++] = {note, velocity, false};
         return;
     }
     if (isMonoMode()) {
@@ -996,12 +1046,14 @@ void Engine::render(float *L, float *R, const float *ext, int n)
         // After the filter, OVERLOAD mixes in MULTIDRIVE's OTA stage.
         // estimate: at 100% the OTA has the drive where MULTIDRIVE's hard stage starts
         const float overload = knob[P_OVERLOAD] / 4095.0f;
+        const bool hasOverload = overload > 1e-5f;
         const float preGain = 1.0f + PRE_DRIVE * overload;
         const float drive = 0.45f * overload;
         const float driveGain = 1.0f + 12.0f * drive * drive;
         const float bias = 0.2f * drive;
-        const float biasOut = tanhApprox(bias);
-        const float driveComp = std::pow(0.6f / tanhApprox(0.6f * driveGain), 1.4f);
+        const float biasOut = hasOverload ? tanhApprox(bias) : 0.0f;
+        const float driveComp = hasOverload ? std::pow(0.6f / tanhApprox(0.6f * driveGain), 1.4f) : 1.0f;
+        const float dcCoef = std::exp(-TWO_PI * 3.5f / sampleRate);
         const int source = P[P_MOD_SRC];
         std::fill(L + done, L + done + len, 0.0f);
         std::fill(R + done, R + done + len, 0.0f);
@@ -1049,38 +1101,77 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 const float w2 = std::max(0.0f, wave2 + mod * modDepth[MD_WAVE]);
                 const float octaves = v.cutFrom + (v.cutTo - v.cutFrom) * t + mod * modDepth[MD_FILTER];
                 const float hz = std::clamp(20.0f * std::exp2(std::clamp(octaves, -1.0f, 10.2f)), 8.0f, 0.42f * osr);
-                const float g = 1.0f - std::exp(-TWO_PI * hz * odt);
+                const float g = std::tan(std::min(PI * hz * odt, 1.38f));
                 const float input = ext ? ext[done + i] : 0.0f;
+                const float fourK = 4.0f * kres;
+                const float inScale = 0.36f * (1.0f + 1.2f * kres + 0.22f * fourK);
                 float oversampled[MAX_OS];
                 for (int s = 0; s < os; s++) {
-                    v.edge1 += (morphWave(v.ph1, dt1, w1) - v.edge1) * edge;
-                    v.edge2 += (morphWave(v.ph2, dt2, w2) - v.edge2) * edge;
+                    const float raw1 = morphWave(v.ph1, dt1, w1);
+                    float raw2 = (v.syncSkipBlep ? naiveMorphWave(v.ph2, w2) : morphWave(v.ph2, dt2, w2)) + v.syncBlep;
+                    v.syncBlep = 0.0f;
+                    v.syncSkipBlep = false;
+                    const float old2 = v.ph2;
                     v.ph1 += dt1;
                     v.ph2 += dt2;
                     const bool wrapped = v.ph1 >= 1.0f;
                     if (wrapped) v.ph1 -= 1.0f;
-                    // SYNC restarts OSC 2 at the point within the sample where OSC 1 wrapped.
-                    if (wrapped && sync) v.ph2 = v.ph1 / dt1 * dt2;
-                    v.ph2 -= std::floor(v.ph2);
+                    // SYNC restarts OSC 2 at the point within the sample where OSC 1 wrapped, with 2-point PolyBLEP.
+                    if (wrapped && sync) {
+                        const float d = dt1 > 1e-12f ? std::clamp(v.ph1 / dt1, 0.0f, 1.0f) : 0.0f;
+                        const float alpha = 1.0f - d;
+                        float ph2Before = old2 + dt2 * alpha;
+                        ph2Before -= std::floor(ph2Before);
+                        const float jump = naiveMorphWave(0.0f, w2) - naiveMorphWave(ph2Before, w2);
+                        raw2 += 0.5f * jump * d * d;
+                        v.syncBlep = -0.5f * jump * alpha * alpha;
+                        v.syncSkipBlep = true;
+                        v.ph2 = d * dt2;
+                    }
+                    if (v.ph2 >= 1.0f) v.ph2 -= std::floor(v.ph2);
+                    v.edge1 += (raw1 - v.edge1) * edge;
+                    v.edge2 += (raw2 - v.edge2) * edge;
 
                     const float mixed = v.edge1 * gain1 + v.edge2 * gain2 + input;
                     v.coupling += (mixed - v.coupling) * couple;
                     // The mixer limits softly and a little asymmetrically. OVERLOAD drives the limiter harder.
-                    const float limited = (tanhApprox((mixed - v.coupling) * 0.5f * preGain + 0.07f) - 0.069886f) * 2.0f;
+                    const float limited = (tanhApprox((mixed - v.coupling) * 0.5f * preGain + 0.07f) - 0.0698986f) * 2.0f;
 
-                    // The ladder takes its feedback from the fourth stage, and POLES picks the output stage.
-                    // Part of the input goes into the feedback and keeps some of the low end that resonance takes.
-                    const float feedback = 0.5f * (v.y[3] + v.fbz);
-                    v.fbz = v.y[3];
-                    const float in = 0.36f * limited;
-                    const float u = tanhApprox(in * (1.0f + 1.2f * kres) - 4.0f * kres * (feedback - 0.22f * in));
-                    for (int k = 0; k < 4; k++) {
-                        v.y[k] += g * ((k == 0 ? u : v.ty[k - 1]) - v.ty[k]);
-                        v.ty[k] = tanhApprox(v.y[k]);
+                    // Zero-delay-feedback (TPT trapezoidal) nonlinear 4-pole Moog ladder via pivotal chord gains.
+                    const float inDrive = limited * inScale + 2e-6f * randomBipolar(v.seed);
+                    const float t0 = tanhGain(inDrive - fourK * v.fbz);
+                    const float t1 = tanhGain(v.y[0]);
+                    const float t2 = tanhGain(v.y[1]);
+                    const float t3 = tanhGain(v.y[2]);
+                    const float t4 = tanhGain(v.y[3]);
+                    const float r0 = 1.0f / (1.0f + g * t1);
+                    const float r1 = 1.0f / (1.0f + g * t2);
+                    const float r2 = 1.0f / (1.0f + g * t3);
+                    const float r3 = 1.0f / (1.0f + g * t4);
+                    const float a0 = g * t0 * r0, b0 = v.y[0] * r0;
+                    const float a1 = g * t1 * r1, b1 = v.y[1] * r1;
+                    const float a2 = g * t2 * r2, b2 = v.y[2] * r2;
+                    const float a3 = g * t3 * r3, b3 = v.y[3] * r3;
+                    const float G4 = a0 * a1 * a2 * a3;
+                    const float S4 = a3 * (a2 * (a1 * b0 + b1) + b2) + b3;
+                    const float y3 = (G4 * inDrive + S4) / (1.0f + fourK * G4);
+                    const float u0 = inDrive - fourK * y3;
+                    const float y0 = a0 * u0 + b0;
+                    const float y1 = a1 * y0 + b1;
+                    const float y2 = a2 * y1 + b2;
+                    v.y[0] = 2.0f * y0 - v.y[0];
+                    v.y[1] = 2.0f * y1 - v.y[1];
+                    v.y[2] = 2.0f * y2 - v.y[2];
+                    v.y[3] = 2.0f * y3 - v.y[3];
+                    v.fbz = y3;
+                    const float tap = poles == 0 ? y0 : (poles == 1 ? y1 : (poles == 2 ? y2 : y3));
+                    const float filtered = tap * poleGain;
+                    if (hasOverload) {
+                        const float clipped = (tanhApprox(filtered * driveGain + bias) - biasOut) * driveComp;
+                        oversampled[s] = filtered + (clipped - filtered) * overload;
+                    } else {
+                        oversampled[s] = filtered;
                     }
-                    const float filtered = v.y[poles] * poleGain;
-                    const float clipped = (tanhApprox(filtered * driveGain + bias) - biasOut) * driveComp;
-                    oversampled[s] = filtered + (clipped - filtered) * overload;
                 }
                 v.osc2Out = v.edge2;
                 for (int m = os, stage = os / 4; m > 1; m /= 2, stage--)
@@ -1089,7 +1180,7 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                                                       oversampled[2 * j], oversampled[2 * j + 1]);
 
                 // The asymmetric clipping leaves DC. The VCA has its own soft ceiling.
-                const float dc = oversampled[0] - v.dcx + 0.9995f * v.dcy;
+                const float dc = oversampled[0] - v.dcx + dcCoef * v.dcy;
                 v.dcx = oversampled[0];
                 v.dcy = dc;
                 float sig = dc;
@@ -1110,6 +1201,14 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 const float gR = v.gainRFrom + (v.gainRTo - v.gainRFrom) * t;
                 L[done + i] += out * gL;
                 R[done + i] += out * gR;
+            }
+            if (v.running) {
+                for (int k = 0; k < 4; k++) v.y[k] = flushDenorm(v.y[k]);
+                v.fbz = flushDenorm(v.fbz);
+                v.dcy = flushDenorm(v.dcy);
+                v.coupling = flushDenorm(v.coupling);
+                v.edge1 = flushDenorm(v.edge1);
+                v.edge2 = flushDenorm(v.edge2);
             }
         }
         if (!P[P_OUTPUT]) {

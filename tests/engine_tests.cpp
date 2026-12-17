@@ -882,6 +882,57 @@ int main(int argc, char **argv)
     testUnisonPolySustainHold();
     testUnisonStereoSpread();
     testHpfAttenuationAndReset(bank);
+    {
+        // Regression: ZDF Moog ladder self-oscillates cleanly and stays in tune across 1x/2x/4x OS at high cutoff
+        auto measureOsc = [](int q, int cut, float &peakOut) {
+            Engine e;
+            e.prepare(44100.0);
+            e.setQualityOverride(q);
+            e.setParam(P_OSC1_LEVEL, 0);
+            e.setParam(P_OSC2_LEVEL, 0);
+            e.setParam(P_RESONANCE, 3900);
+            e.setParam(P_CUTOFF, cut);
+            e.setParam(P_POLES, 3);
+            e.setParam(P_VOL_A, 0);
+            e.setParam(P_VOL_S, 4095);
+            e.setParam(P_KB_AMOUNT, 0);
+            e.setParam(P_EG_AMOUNT, 2048);
+            e.noteOn(60, 127);
+            std::vector<float> L(44100), R(44100);
+            e.render(L.data(), R.data(), nullptr, 44100);
+            peakOut = 0.0f;
+            std::vector<double> zc;
+            for (size_t i = 22051; i < L.size(); i++) {
+                peakOut = std::max(peakOut, std::fabs(L[i]));
+                if (L[i - 1] <= 0.0f && L[i] > 0.0f)
+                    zc.push_back((double)(i - 1) - (double)L[i - 1] / (double)(L[i] - L[i - 1]));
+            }
+            return zc.size() >= 4 ? (double)(zc.size() - 1) * 44100.0 / (zc.back() - zc.front()) : 0.0;
+        };
+        float pk1 = 0, pk2 = 0, pk4 = 0;
+        const double f1 = measureOsc(0, 3200, pk1);
+        const double f2 = measureOsc(1, 3200, pk2);
+        const double f4 = measureOsc(2, 3200, pk4);
+        CHECK(pk1 > 0.2f && pk2 > 0.2f && pk4 > 0.2f,
+              "ZDF self-osc amplitude @ cut=3200: 1x=%.3f 2x=%.3f 4x=%.3f", pk1, pk2, pk4);
+        CHECK(f1 > 0.0 && f4 > 0.0 && std::fabs(1200.0 * std::log2(f2 / f4)) < 25.0 &&
+                  std::fabs(1200.0 * std::log2(f1 / f4)) < 50.0,
+              "ZDF self-osc drift @ cut=3200: 1x=%.1f 2x=%.1f 4x=%.1f", f1, f2, f4);
+
+        // Regression: out-of-range parameters, notes, sampleRate=0, and >128 noteOn calls never crash or produce NaN
+        Engine eb;
+        eb.prepare(0.0);
+        eb.setParam(-1, 0);
+        eb.setParam(9999, 0);
+        eb.noteOn(-5, 0);
+        eb.noteOn(200, 999);
+        for (int n = 0; n < 200; n++) eb.noteOn(n % 128, 100);
+        std::vector<float> L(256), R(256);
+        eb.render(L.data(), R.data(), nullptr, 256);
+        bool finite = true;
+        for (float v : L) if (!std::isfinite(v)) finite = false;
+        CHECK(finite, "OOB setParam/noteOn/prepare(0) produced non-finite output");
+    }
     std::printf(failures ? "%d FAILED\n" : "engine: all passed\n", failures);
     return failures ? 1 : 0;
 }
