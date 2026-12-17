@@ -16,9 +16,7 @@ constexpr int UNSENT = INT_MIN;
 
 suite::SafetyLimiter::Mode effectiveLimiterMode(const suite::RtSettings &rt) noexcept
 {
-    if (rt.zeroLatencyMode && rt.limiterMode == static_cast<int>(suite::SafetyLimiter::Mode::Lookahead))
-        return suite::SafetyLimiter::Mode::Brickwall;
-    return static_cast<suite::SafetyLimiter::Mode>(std::clamp(rt.limiterMode, 0, 3));
+    return suite::SafetyLimiter::effectiveMode(rt.limiterMode, rt.zeroLatencyMode);
 }
 
 const sp_dump_t &factoryDump()
