@@ -28,6 +28,7 @@ public:
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
+    void reset() override;
     bool isBusesLayoutSupported(const BusesLayout &layouts) const override;
     void processBlock(juce::AudioBuffer<float> &, juce::MidiBuffer &) override;
 
@@ -153,6 +154,7 @@ private:
     int program = 0;
     float lastGain = -1.0f;
     std::vector<float> extBuf = std::vector<float>(512);
+    std::vector<float> monoScratchR = std::vector<float>(4096);
     std::atomic<bool> panicNow{false};
 
     // Lock-free UI <-> Audio program state (zero SpinLock in processBlock)
