@@ -6,10 +6,7 @@
 name: build
 on:
   push:
-    branches: [main]
     tags: ['v*']
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       mac_runner:
@@ -22,8 +19,6 @@ on:
       release_tag:
         description: put the downloads into this release (e.g. v1.0.0)
         default: ''
-  release:
-    types: [published]
 
 permissions:
   contents: write
