@@ -453,9 +453,18 @@ void SpProcessor::timerCallback()
 
 bool SpProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 {
+    const auto out = layouts.getMainOutputChannelSet();
     const auto in = layouts.getMainInputChannelSet();
-    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo()
-           && (in.isDisabled() || in == juce::AudioChannelSet::mono());
+    const bool outOk = (out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono());
+    const bool inOk = (in.isDisabled() || in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo());
+    return outOk && inOk;
+}
+
+void SpProcessor::reset()
+{
+    engine.panic();
+    safetyLimiter.reset();
+    postFxRack.reset();
 }
 
 void SpProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
@@ -468,6 +477,7 @@ void SpProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     captureRing.setSize(2, (int)(currentSampleRate * 8.0), false, true, true);
     captureWritePos.store(0, std::memory_order_relaxed);
     extBuf.assign((size_t)juce::jmax(samplesPerBlock, 512), 0.0f);
+    monoScratchR.assign((size_t)juce::jmax(samplesPerBlock, 4096), 0.0f);
     const PendingPatch patch{currentProgram(), false};
     if (!pendingProgFifo.push(patch)) {
         PendingPatch dropped;
@@ -688,8 +698,10 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     if (n <= 0 || buffer.getNumChannels() == 0)
         return;
     const bool extOn = getTotalNumInputChannels() > 0;
+    const bool monoOut = (buffer.getNumChannels() == 1);
+    const bool useMonoScratch = monoOut && n <= (int)monoScratchR.size();
     float *L = buffer.getWritePointer(0);
-    float *R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : L;
+    float *R = !monoOut ? buffer.getWritePointer(1) : (useMonoScratch ? monoScratchR.data() : L);
 
     const auto rt = rtSettingsBuf.read();
     const auto ts = rtTuningBuf.read();
@@ -760,7 +772,13 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             const int len = juce::jmin(at - done, (int)extBuf.size());
             const float *ext = nullptr;
             if (extOn) {
-                std::copy(L + done, L + done + len, extBuf.begin());
+                if (!monoOut && getTotalNumInputChannels() > 1) {
+                    const float *inR = buffer.getReadPointer(1);
+                    for (int i = 0; i < len; ++i)
+                        extBuf[(size_t)i] = 0.5f * (L[done + i] + inR[done + i]);
+                } else {
+                    std::copy(L + done, L + done + len, extBuf.begin());
+                }
                 ext = extBuf.data();
             }
             engine.render(L + done, R + done, ext, len);
@@ -797,6 +815,11 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     if (lastGain < 0.0f)
         lastGain = gain;
     buffer.applyGainRamp(0, n, lastGain, gain);
+    if (useMonoScratch) {
+        const float step = (n > 0) ? (gain - lastGain) / (float)n : 0.0f;
+        for (int i = 0; i < n; ++i)
+            R[i] *= lastGain + step * (float)i;
+    }
     lastGain = gain;
 
     /* Optional Post-FX Rack (bypassed by default) + Safety Limiter */
@@ -807,6 +830,10 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     safetyLimiter.setMasterVolumeDb(rt.masterVolumeDb);
     safetyLimiter.setCeilingDb(rt.limiterCeilingDb);
     safetyLimiter.process(L, R, n);
+    if (useMonoScratch) {
+        for (int i = 0; i < n; ++i)
+            L[i] = 0.5f * (L[i] + R[i]);
+    }
 
     outPeakL.store(safetyLimiter.peakL(), std::memory_order_relaxed);
     outPeakR.store(safetyLimiter.peakR(), std::memory_order_relaxed);
