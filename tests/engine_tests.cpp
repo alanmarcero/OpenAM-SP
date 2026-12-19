@@ -493,6 +493,22 @@ static std::string joined(const std::vector<int> &notes)
     return text;
 }
 
+static void testArpHostStart(double ppq)
+{
+    Engine engine;
+    arpTone(engine);
+    engine.setParam(P_ARP_CLOCK, AC_MIDI);
+    engine.host(true, ppq, 120.0);
+    engine.noteOn(60, 100);
+    Engine::MidiOutEvent events[8];
+    play(engine, 150 * MS);
+    CHECK(engine.drainMidiOut(events, 8) == 2 && events[0].status == 0x90 && events[1].status == 0x80,
+          "host clock repeated the first note at the nearby edge");
+    play(engine, 240 * MS);
+    CHECK(engine.drainMidiOut(events, 8) == 1 && events[0].status == 0x90,
+          "host clock missed the following eighth note");
+}
+
 static void testArpUp()
 {
     Engine engine;
@@ -1031,6 +1047,8 @@ int main(int argc, char **argv)
     testAllNotesOffResetsRoundRobin();
     testEgReleaseOff();
     testSustainPedal();
+    testArpHostStart(0.45); // 25 ms before the next eighth note
+    testArpHostStart(0.25); // exactly halfway
     testArpUp();
     testArpDown();
     testArpOrder();
