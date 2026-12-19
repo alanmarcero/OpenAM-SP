@@ -167,12 +167,12 @@ void paramText(int p, int v, char *out, int n)
 }
 
 // The manual gives each range's ends. The curves are estimates until recordings calibrate them (docs/hardware/).
-float lfoHz(int v) { return 0.2f * std::pow(2500.0f, (float)v / 4095.0f); }          // 0.2 to 500 Hz, 6 Hz at 11 o'clock
-float cutoffHz(int v) { return 20.0f * std::pow(800.0f, (float)v / 4095.0f); }       // 20 Hz to 16 kHz
+float lfoHz(float v) { return 0.2f * std::pow(2500.0f, v / 4095.0f); }          // 0.2 to 500 Hz, 6 Hz at 11 o'clock
+float cutoffHz(float v) { return 20.0f * std::pow(800.0f, v / 4095.0f); }       // 20 Hz to 16 kHz
 float hpfHz(int v) { return 20.0f * std::pow(200.0f, (float)v / 4095.0f); }          // 20 Hz to 4 kHz
-float egSeconds(int v) { return 0.001f * std::pow(10000.0f, (float)v / 4095.0f); }   // 1 ms to 10 s
-float glideSeconds(int v) { return 0.0005f * std::pow(2000.0f, (float)v / 4095.0f); } // the lag's time constant; ~5 s over 9 octaves at the top
-float osc2Semitones(int v) { return ((float)v / 4095.0f * 2.0f - 1.0f) * 7.0f; }       // exactly -7 to +7 (the unit calibrates its ends)
+float egSeconds(float v) { return 0.001f * std::pow(10000.0f, v / 4095.0f); }   // 1 ms to 10 s
+float glideSeconds(float v) { return 0.0005f * std::pow(2000.0f, v / 4095.0f); } // the lag's time constant; ~5 s over 9 octaves at the top
+float osc2Semitones(float v) { return (v / 4095.0f * 2.0f - 1.0f) * 7.0f; }       // exactly -7 to +7 (the unit calibrates its ends)
 
 static void hzText(float hz, char *out, int n)
 {

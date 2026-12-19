@@ -905,33 +905,44 @@ void Engine::render(float *L, float *R, const float *ext, int n)
             const int division = NDIV - 1 - (int)std::lround(knob[P_MOD_RATE] / 4095.0f * (float)(NDIV - 1));
             const bool lfoLocked = P[P_LFO_SYNC] && hostPlaying;
             const double cycles = ppq / DIV_BEATS[division];
-            float lfoRate = lfoHz((int)std::lround(knob[P_MOD_RATE]));
+            float lfoRate = lfoHz(knob[P_MOD_RATE]);
             if (P[P_LFO_SYNC]) lfoRate = (float)(hostBpm / 60.0 / DIV_BEATS[division]);
             lfoStep = lfoRate / sampleRate;
 
-            const float glideCoef = 1.0f - std::exp(-chunkSeconds / glideSeconds(P[P_GLIDE_RATE]));
+            const float glideCoef = 1.0f - std::exp(-chunkSeconds / glideSeconds(knob[P_GLIDE_RATE]));
             // KONSEQUENT 73 slews the velocity over 3 ms, so a legato note's new velocity does not click.
             const float velCoef = 1.0f - std::exp(-chunkSeconds / 0.003f);
             const float bendRange = bendRangeOverride > 0
                 ? (float)bendRangeOverride
                 : (float)BEND_SEMITONES[bendAmount < 0.0f ? P[P_PB_DOWN] : P[P_PB_UP]];
             const float transpose = 12.0f * (float)P[P_OCTAVE] + (float)P[P_FINE_TUNE] / 100.0f + bendAmount * bendRange;
-            const float cutoff = std::log2(cutoffHz((int)std::lround(knob[P_CUTOFF])) / 20.0f);
+            const float cutoff = std::log2(cutoffHz(knob[P_CUTOFF]) / 20.0f);
             // estimate: KB AMOUNT at 100% tracks an octave per octave around note 60
             const float kbTrack = knob[P_KB_AMOUNT] / 4095.0f / 12.0f;
             // estimate: EG AMOUNT reaches +-5 octaves, and FILTER VELOCITY +-2 octaves at velocity 127
             const float egOctaves = (knob[P_EG_AMOUNT] - 2048.0f) / 2048.0f * 5.0f;
             const float velOctaves = (float)P[P_FLT_SENS] / 8.0f * 2.0f;
-            const float osc2Offset = osc2Semitones(P[P_OSC2_FREQ]);
+            const float osc2Offset = osc2Semitones(knob[P_OSC2_FREQ]);
             // An analog oscillator's pitch drifts slowly, below 0.6 Hz.
             const float driftCoef = TWO_PI * 0.6f * chunkSeconds;
             const float spread = unisonSpreadSmooth * 0.01f;
+            const auto stepRelease = [chunkSeconds](Env &e, float releaseSeconds) {
+                e.level *= std::exp(-chunkSeconds / (0.25f * releaseSeconds));
+                if (e.level < 0.0005f) {
+                    e.level = 0.0f;
+                    e.stage = ST_IDLE;
+                }
+            };
             for (int idx = 0; idx < VOICE_POOL; idx++) {
                 Voice &v = voices[idx];
                 if (lfoLocked) v.lfoPhase = (float)(cycles - std::floor(cycles));
                 const bool wasRunning = v.running;
                 v.running = v.gate || v.env[1].stage != ST_IDLE;
                 if (!v.running) {
+                    if (v.env[0].stage != ST_IDLE) {
+                        v.env[0].stage = ST_RELEASE;
+                        stepRelease(v.env[0], P[P_EG_RELEASE] ? egSeconds(knob[P_FLT_R]) : 0.005f);
+                    }
                     if (idx > 0 && !lfoLocked) {
                         v.lfoPhase += lfoStep * (float)CHUNK;
                         if (v.lfoPhase >= 1.0f) {
@@ -949,14 +960,14 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     Env &e = v.env[which];
                     const int attack = which ? P_VOL_A : P_FLT_A;
                     const float sustainLevel = knob[attack + 2] / 4095.0f;
-                    const float knobRelease = egSeconds(P[attack + 3]);
+                    const float knobRelease = egSeconds(knob[attack + 3]);
                     // estimate: EGR RELEASE OFF releases in about 5 ms
                     const float releaseSeconds = P[P_EG_RELEASE] ? knobRelease : 0.005f;
                     if (!v.gate && e.stage != ST_IDLE) e.stage = ST_RELEASE;
                     switch (e.stage) {
                     case ST_ATTACK:
                         // estimate: an RC charge toward 1.35 reaches 1 at about the knob's time
-                        e.level += (1.35f - e.level) * (1.0f - std::exp(-chunkSeconds / (0.72f * egSeconds(P[attack]))));
+                        e.level += (1.35f - e.level) * (1.0f - std::exp(-chunkSeconds / (0.72f * egSeconds(knob[attack]))));
                         if (e.level >= 1.0f) {
                             e.level = 1.0f;
                             e.stage = ST_DECAY;
@@ -964,18 +975,14 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                         break;
                     case ST_DECAY:
                         e.level = sustainLevel +
-                                  (e.level - sustainLevel) * std::exp(-chunkSeconds / (0.25f * egSeconds(P[attack + 1])));
+                                  (e.level - sustainLevel) * std::exp(-chunkSeconds / (0.25f * egSeconds(knob[attack + 1])));
                         if (std::fabs(e.level - sustainLevel) < 0.002f) e.stage = ST_SUSTAIN;
                         break;
                     case ST_SUSTAIN:
                         e.level = sustainLevel;
                         break;
                     case ST_RELEASE:
-                        e.level *= std::exp(-chunkSeconds / (0.25f * releaseSeconds));
-                        if (e.level < 0.0005f) {
-                            e.level = 0.0f;
-                            e.stage = ST_IDLE;
-                        }
+                        stepRelease(e, releaseSeconds);
                         break;
                     default:
                         break;
@@ -1167,32 +1174,44 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     // The mixer limits softly and a little asymmetrically. OVERLOAD drives the limiter harder.
                     const float limited = (tanhApprox((mixed - v.coupling) * 0.5f * preGain + 0.07f) - 0.0698986f) * 2.0f;
 
-                    // Zero-delay-feedback (TPT trapezoidal) nonlinear 4-pole Moog ladder via pivotal chord gains.
+                    // Zero-delay-feedback (TPT trapezoidal) nonlinear 4-pole Moog ladder via 2-pass pivotal chord gains.
                     const float inDrive = limited * inScale + 2e-6f * randomBipolar(v.seed);
-                    const float t0 = tanhGain(inDrive - fourK * v.fbz);
-                    const float t1 = tanhGain(v.y[0]);
-                    const float t2 = tanhGain(v.y[1]);
-                    const float t3 = tanhGain(v.y[2]);
-                    const float t4 = tanhGain(v.y[3]);
-                    const float r0 = 1.0f / (1.0f + g * t1);
-                    const float r1 = 1.0f / (1.0f + g * t2);
-                    const float r2 = 1.0f / (1.0f + g * t3);
-                    const float r3 = 1.0f / (1.0f + g * t4);
-                    const float a0 = g * t0 * r0, b0 = v.y[0] * r0;
-                    const float a1 = g * t1 * r1, b1 = v.y[1] * r1;
-                    const float a2 = g * t2 * r2, b2 = v.y[2] * r2;
-                    const float a3 = g * t3 * r3, b3 = v.y[3] * r3;
-                    const float G4 = a0 * a1 * a2 * a3;
-                    const float S4 = a3 * (a2 * (a1 * b0 + b1) + b2) + b3;
-                    const float y3 = (G4 * inDrive + S4) / (1.0f + fourK * G4);
-                    const float u0 = inDrive - fourK * y3;
-                    const float y0 = a0 * u0 + b0;
-                    const float y1 = a1 * y0 + b1;
-                    const float y2 = a2 * y1 + b2;
+                    float p0 = v.ty[0], p1 = v.ty[1], p2 = v.ty[2], p3 = v.ty[3];
+                    float y0 = 0.0f, y1 = 0.0f, y2 = 0.0f, y3 = 0.0f;
+                    for (int iter = 0; iter < 2; iter++) {
+                        const float t0 = tanhGain(inDrive - fourK * p3);
+                        const float t1 = tanhGain(p0);
+                        const float t2 = tanhGain(p1);
+                        const float t3 = tanhGain(p2);
+                        const float t4 = tanhGain(p3);
+                        const float r0 = 1.0f / (1.0f + g * t1);
+                        const float r1 = 1.0f / (1.0f + g * t2);
+                        const float r2 = 1.0f / (1.0f + g * t3);
+                        const float r3 = 1.0f / (1.0f + g * t4);
+                        const float a0 = g * t0 * r0, b0 = v.y[0] * r0;
+                        const float a1 = g * t1 * r1, b1 = v.y[1] * r1;
+                        const float a2 = g * t2 * r2, b2 = v.y[2] * r2;
+                        const float a3 = g * t3 * r3, b3 = v.y[3] * r3;
+                        const float G4 = a0 * a1 * a2 * a3;
+                        const float S4 = a3 * (a2 * (a1 * b0 + b1) + b2) + b3;
+                        y3 = (G4 * inDrive + S4) / (1.0f + fourK * G4);
+                        const float u0 = inDrive - fourK * y3;
+                        y0 = a0 * u0 + b0;
+                        y1 = a1 * y0 + b1;
+                        y2 = a2 * y1 + b2;
+                        p0 = y0;
+                        p1 = y1;
+                        p2 = y2;
+                        p3 = y3;
+                    }
                     v.y[0] = 2.0f * y0 - v.y[0];
                     v.y[1] = 2.0f * y1 - v.y[1];
                     v.y[2] = 2.0f * y2 - v.y[2];
                     v.y[3] = 2.0f * y3 - v.y[3];
+                    v.ty[0] = y0;
+                    v.ty[1] = y1;
+                    v.ty[2] = y2;
+                    v.ty[3] = y3;
                     v.fbz = y3;
                     const float tap = poles == 0 ? y0 : (poles == 1 ? y1 : (poles == 2 ? y2 : y3));
                     const float filtered = tap * poleGain;
@@ -1233,7 +1252,10 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 R[done + i] += out * gR;
             }
             if (v.running) {
-                for (int k = 0; k < 4; k++) v.y[k] = flushDenorm(v.y[k]);
+                for (int k = 0; k < 4; k++) {
+                    v.y[k] = flushDenorm(v.y[k]);
+                    v.ty[k] = flushDenorm(v.ty[k]);
+                }
                 v.fbz = flushDenorm(v.fbz);
                 v.dcy = flushDenorm(v.dcy);
                 v.coupling = flushDenorm(v.coupling);
