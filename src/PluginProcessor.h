@@ -31,6 +31,7 @@ public:
     void reset() override;
     bool isBusesLayoutSupported(const BusesLayout &layouts) const override;
     void processBlock(juce::AudioBuffer<float> &, juce::MidiBuffer &) override;
+    void processBlockBypassed(juce::AudioBuffer<float> &, juce::MidiBuffer &) override;
 
     juce::AudioProcessorEditor *createEditor() override;
     bool hasEditor() const override { return true; }
@@ -183,6 +184,7 @@ private:
     std::atomic<bool> auditionPending{false};
     int auditionSamplesLeft = 0;
     bool auditionActive = false;
+    bool bypassed = false;
     double currentSampleRate = 48000.0;
     juce::AudioBuffer<float> captureRing;
     std::atomic<int> captureWritePos{0};
