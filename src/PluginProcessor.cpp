@@ -701,9 +701,21 @@ void SpProcessor::handleMidi(const juce::MidiMessage &m)
     ccFollow[(size_t)p].store(sent[p]);
 }
 
+// JUCE's default ignores MIDI while bypassed, so a note-off or pedal up sent then is lost.
+void SpProcessor::processBlockBypassed(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &)
+{
+    if (!bypassed) {
+        engine.resetControllers();
+        engine.allOff();
+        bypassed = true;
+    }
+    buffer.clear();
+}
+
 void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    bypassed = false;
     const double tStartMs = juce::Time::getMillisecondCounterHiRes();
     const int n = buffer.getNumSamples();
     if (n <= 0 || buffer.getNumChannels() == 0)

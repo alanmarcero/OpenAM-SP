@@ -319,6 +319,29 @@ int main(int argc, char **argv)
             }
         proc.prepareToPlay(48000.0, 512);
 
+        // A note-off or pedal up sent while the host bypasses the plugin is lost, so the bypass must end the notes.
+        juce::MidiBuffer bm;
+        bm.addEvent(juce::MidiMessage::controllerEvent(1, 64, 127), 0);
+        bm.addEvent(juce::MidiMessage::noteOn(1, 48, (juce::uint8)100), 0);
+        bm.addEvent(juce::MidiMessage::noteOn(1, 52, (juce::uint8)100), 0);
+        bm.addEvent(juce::MidiMessage::noteOff(1, 52), 100);
+        block(bm);
+        bm.clear();
+        bm.addEvent(juce::MidiMessage::noteOff(1, 48), 0);
+        bm.addEvent(juce::MidiMessage::controllerEvent(1, 64, 0), 10);
+        proc.processBlockBypassed(buf, bm);
+        bm.clear();
+        bm.addEvent(juce::MidiMessage::noteOn(1, 55, (juce::uint8)100), 0);
+        bm.addEvent(juce::MidiMessage::noteOff(1, 55), 200);
+        float bpeak = 0.0f;
+        for (int b = 0; b < 400; b++) {
+            const float pk = block(b == 0 ? bm : juce::MidiBuffer());
+            bpeak = b < 390 ? 0.0f : juce::jmax(bpeak, pk);
+        }
+        char bwhat[96];
+        std::snprintf(bwhat, sizeof bwhat, "a note-off and pedal up sent during a host bypass end the notes (peak %.2g)",
+                      bpeak);
+        check(bpeak < 1e-4f && proc.voicesNow.load() == 0, bwhat);
         proc.setValue(P_VOICES, 0);
 
         // Arpeggiator emits MIDI output
