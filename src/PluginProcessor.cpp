@@ -709,10 +709,8 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     if (n <= 0 || buffer.getNumChannels() == 0)
         return;
     const bool extOn = getTotalNumInputChannels() > 0;
-    const bool monoOut = (buffer.getNumChannels() == 1);
-    const bool useMonoScratch = monoOut && n <= (int)monoScratchR.size();
-    float *L = buffer.getWritePointer(0);
-    float *R = !monoOut ? buffer.getWritePointer(1) : (useMonoScratch ? monoScratchR.data() : L);
+    const bool monoOut = (getMainBusNumOutputChannels() == 1 || buffer.getNumChannels() == 1);
+    const int maxSlice = monoOut ? juce::jmax(1, (int)monoScratchR.size()) : n;
 
     const auto rt = rtSettingsBuf.read();
     const auto ts = rtTuningBuf.read();
@@ -775,33 +773,105 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         }
     };
 
+    float vol = ccVolume.load(std::memory_order_relaxed);
+    if (vol < 0.0f)
+        vol = midiCc.valueFor(volumeRaw);
+    const float gain = vol * vol * 2.0f;
+    if (lastGain < 0.0f)
+        lastGain = gain;
+
+    if (clearClipPending.exchange(false, std::memory_order_relaxed))
+        safetyLimiter.clearClip();
+    safetyLimiter.setMode(effectiveLimiterMode(rt));
+    safetyLimiter.setMasterVolumeDb(rt.masterVolumeDb);
+    safetyLimiter.setCeilingDb(rt.limiterCeilingDb);
+
+    const int ringLen = captureRing.getNumSamples();
+    float blkPeakL = 0.0f, blkPeakR = 0.0f, blkGrDb = 0.0f;
+    bool blkClipped = false;
+    auto midiIt = midi.cbegin();
+    const auto midiEnd = midi.cend();
+
     // Channel 0 holds the external input, so the engine gets a copy.
-    int done = 0;
-    const auto renderTo = [&](int at) {
-        const int segStart = done;
-        while (done < at) {
-            const int len = juce::jmin(at - done, (int)extBuf.size());
-            const float *ext = nullptr;
-            if (extOn) {
-                if (!monoOut && getTotalNumInputChannels() > 1) {
-                    const float *inR = buffer.getReadPointer(1);
-                    for (int i = 0; i < len; ++i)
-                        extBuf[(size_t)i] = 0.5f * (L[done + i] + inR[done + i]);
-                } else {
-                    std::copy(L + done, L + done + len, extBuf.begin());
+    // Slice mono blocks to monoScratchR.size() so R never aliases L and input channel 1 stays intact.
+    for (int sliceStart = 0; sliceStart < n; sliceStart += maxSlice) {
+        const int sliceLen = juce::jmin(maxSlice, n - sliceStart);
+        const int sliceEnd = sliceStart + sliceLen;
+        float *L = buffer.getWritePointer(0) + sliceStart;
+        float *R = monoOut ? monoScratchR.data() : (buffer.getWritePointer(1) + sliceStart);
+        const float *inR = (extOn && getTotalNumInputChannels() > 1 && buffer.getNumChannels() > 1)
+                               ? (buffer.getReadPointer(1) + sliceStart)
+                               : nullptr;
+
+        int done = 0;
+        const auto renderTo = [&](int at) {
+            const int segStart = done;
+            while (done < at) {
+                const int len = juce::jmin(at - done, (int)extBuf.size());
+                const float *ext = nullptr;
+                if (extOn) {
+                    if (inR != nullptr) {
+                        for (int i = 0; i < len; ++i)
+                            extBuf[(size_t)i] = 0.5f * (L[done + i] + inR[done + i]);
+                    } else {
+                        std::copy(L + done, L + done + len, extBuf.begin());
+                    }
+                    ext = extBuf.data();
                 }
-                ext = extBuf.data();
+                engine.render(L + done, R + done, ext, len);
+                done += len;
             }
-            engine.render(L + done, R + done, ext, len);
-            done += len;
+            flushMidiOut(sliceStart + segStart);
+        };
+        while (midiIt != midiEnd) {
+            const auto meta = *midiIt;
+            const int pos = juce::jlimit(0, n, meta.samplePosition);
+            if (pos >= sliceEnd && sliceEnd < n)
+                break;
+            renderTo(juce::jlimit(0, sliceLen, pos - sliceStart));
+            handleMidi(meta.getMessage());
+            ++midiIt;
         }
-        flushMidiOut(segStart);
-    };
-    for (const auto meta : midi) {
-        renderTo(juce::jlimit(0, n, meta.samplePosition));
-        handleMidi(meta.getMessage());
+        renderTo(sliceLen);
+
+        const float g0 = lastGain + (gain - lastGain) * ((float)sliceStart / (float)n);
+        const float g1 = (sliceEnd == n) ? gain : (lastGain + (gain - lastGain) * ((float)sliceEnd / (float)n));
+        if (monoOut) {
+            buffer.applyGainRamp(0, sliceStart, sliceLen, g0, g1);
+            const float step = (g1 - g0) / (float)sliceLen;
+            for (int i = 0; i < sliceLen; ++i)
+                R[i] *= g0 + step * (float)i;
+        } else {
+            buffer.applyGainRamp(sliceStart, sliceLen, g0, g1);
+        }
+
+        /* Optional Post-FX Rack (bypassed by default) + Safety Limiter */
+        postFxRack.process(L, R, sliceLen, rt.postFx, (float)bpm);
+        safetyLimiter.process(L, R, sliceLen);
+        if (monoOut) {
+            for (int i = 0; i < sliceLen; ++i)
+                L[i] = 0.5f * (L[i] + R[i]);
+        }
+
+        blkPeakL = juce::jmax(blkPeakL, safetyLimiter.peakL());
+        blkPeakR = juce::jmax(blkPeakR, safetyLimiter.peakR());
+        blkGrDb = juce::jmax(blkGrDb, safetyLimiter.gainReductionDb());
+        blkClipped = blkClipped || safetyLimiter.clipped();
+
+        /* Capture ring for Drag-to-DAW WAV */
+        if (ringLen > 0) {
+            int wp = captureWritePos.load(std::memory_order_relaxed);
+            float *cL = captureRing.getWritePointer(0);
+            float *cR = captureRing.getWritePointer(1);
+            for (int i = 0; i < sliceLen; ++i) {
+                cL[wp] = L[i];
+                cR[wp] = monoOut ? L[i] : R[i];
+                if (++wp >= ringLen) wp = 0;
+            }
+            captureWritePos.store(wp, std::memory_order_relaxed);
+        }
     }
-    renderTo(n);
+    lastGain = gain;
 
     if (auditionActive) {
         auditionSamplesLeft -= n;
@@ -819,51 +889,10 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     volumeEgNow.store(engine.envValue(1), std::memory_order_relaxed);
     arpNow.store(engine.arpRunning(), std::memory_order_relaxed);
 
-    float vol = ccVolume.load(std::memory_order_relaxed);
-    if (vol < 0.0f)
-        vol = midiCc.valueFor(volumeRaw);
-    const float gain = vol * vol * 2.0f;
-    if (lastGain < 0.0f)
-        lastGain = gain;
-    buffer.applyGainRamp(0, n, lastGain, gain);
-    if (useMonoScratch) {
-        const float step = (n > 0) ? (gain - lastGain) / (float)n : 0.0f;
-        for (int i = 0; i < n; ++i)
-            R[i] *= lastGain + step * (float)i;
-    }
-    lastGain = gain;
-
-    /* Optional Post-FX Rack (bypassed by default) + Safety Limiter */
-    postFxRack.process(L, R, n, rt.postFx, (float)bpm);
-    if (clearClipPending.exchange(false, std::memory_order_relaxed))
-        safetyLimiter.clearClip();
-    safetyLimiter.setMode(effectiveLimiterMode(rt));
-    safetyLimiter.setMasterVolumeDb(rt.masterVolumeDb);
-    safetyLimiter.setCeilingDb(rt.limiterCeilingDb);
-    safetyLimiter.process(L, R, n);
-    if (useMonoScratch) {
-        for (int i = 0; i < n; ++i)
-            L[i] = 0.5f * (L[i] + R[i]);
-    }
-
-    outPeakL.store(safetyLimiter.peakL(), std::memory_order_relaxed);
-    outPeakR.store(safetyLimiter.peakR(), std::memory_order_relaxed);
-    outGrDb.store(safetyLimiter.gainReductionDb(), std::memory_order_relaxed);
-    outClipped.store(safetyLimiter.clipped(), std::memory_order_relaxed);
-
-    /* Capture ring for Drag-to-DAW WAV */
-    const int ringLen = captureRing.getNumSamples();
-    if (ringLen > 0) {
-        int wp = captureWritePos.load(std::memory_order_relaxed);
-        float *cL = captureRing.getWritePointer(0);
-        float *cR = captureRing.getWritePointer(1);
-        for (int i = 0; i < n; ++i) {
-            cL[wp] = L[i];
-            cR[wp] = R[i];
-            if (++wp >= ringLen) wp = 0;
-        }
-        captureWritePos.store(wp, std::memory_order_relaxed);
-    }
+    outPeakL.store(blkPeakL, std::memory_order_relaxed);
+    outPeakR.store(blkPeakR, std::memory_order_relaxed);
+    outGrDb.store(blkGrDb, std::memory_order_relaxed);
+    outClipped.store(blkClipped, std::memory_order_relaxed);
 
     midi.swapWith(midiOut);
 

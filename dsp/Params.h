@@ -70,12 +70,17 @@ void paramText(int p, int v, char *out, int n);
 void paramUnits(int p, int v, char *out, int n);
 
 // The knob tapers for the engine and paramUnits. The curves between the manual's end points are estimates.
-float lfoHz(int v);
-float cutoffHz(int v);
+float lfoHz(float v);
+float cutoffHz(float v);
 float hpfHz(int v);
-float egSeconds(int v);
-float glideSeconds(int v);
-float osc2Semitones(int v);
+float egSeconds(float v);
+float glideSeconds(float v);
+float osc2Semitones(float v);
+inline float lfoHz(int v) { return lfoHz((float)v); }
+inline float cutoffHz(int v) { return cutoffHz((float)v); }
+inline float egSeconds(int v) { return egSeconds((float)v); }
+inline float glideSeconds(int v) { return glideSeconds((float)v); }
+inline float osc2Semitones(int v) { return osc2Semitones((float)v); }
 
 // A preset's 113 bytes. Edits keep the bits this code does not know.
 struct Program {

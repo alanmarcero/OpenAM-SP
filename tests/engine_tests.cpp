@@ -825,6 +825,172 @@ static void testHpfAttenuationAndReset(const sp_dump_t &bank)
     CHECK(engine.param(P_HPF) == 0, "setPatch did not reset HPF to 0 (got %d)", engine.param(P_HPF));
 }
 
+static void testFilterEgDecaysWhenVolumeEgIdle()
+{
+    auto renderSilence = [](Engine &engine, int totalSamples) {
+        float L[256], R[256];
+        for (int done = 0; done < totalSamples; done += 256)
+            engine.render(L, R, nullptr, std::min(256, totalSamples - done));
+    };
+
+    for (int gate : {GT_LEGATO_OFF, GT_LEGATO_ON}) {
+        Engine engine;
+        cleanTone(engine);
+        engine.setParam(P_FLT_A, 2356);
+        engine.setParam(P_FLT_D, 0);
+        engine.setParam(P_FLT_S, 4095);
+        engine.setParam(P_FLT_R, 4095);
+        engine.setParam(P_VOL_A, 0);
+        engine.setParam(P_VOL_D, 0);
+        engine.setParam(P_VOL_S, 4095);
+        engine.setParam(P_VOL_R, 0);
+        engine.setParam(P_EG_AMOUNT, 4095);
+        engine.setParam(P_EG_RELEASE, 1);
+        engine.setParam(P_GATE, gate);
+        engine.prepare(SR);
+
+        engine.noteOn(60, 100);
+        renderSilence(engine, 1500 * MS);
+        const float held = engine.envValue(0);
+        engine.noteOff(60);
+        renderSilence(engine, 25 * (int)SR);
+        const float afterSilence = engine.envValue(0);
+        CHECK(held > 0.99f && engine.voicesSounding() == 0 && afterSilence == 0.0f,
+              "SP-001 gate=%d: filter EG did not decay to 0 during silence (held=%.3f, after=%.4f, sounding=%d)",
+              gate, held, afterSilence, engine.voicesSounding());
+
+        engine.noteOn(60, 100);
+        renderSilence(engine, 2 * MS);
+        CHECK(engine.envValue(0) < 0.05f,
+              "SP-001 gate=%d: detached retrigger started from stale filter EG %.4f", gate, engine.envValue(0));
+    }
+
+    // Rapid retrigger in LEG OFF preserves partial analog capacitor decay.
+    Engine rapid;
+    cleanTone(rapid);
+    rapid.setParam(P_FLT_A, 2356);
+    rapid.setParam(P_FLT_D, 0);
+    rapid.setParam(P_FLT_S, 4095);
+    rapid.setParam(P_FLT_R, 4095);
+    rapid.setParam(P_VOL_A, 0);
+    rapid.setParam(P_VOL_D, 0);
+    rapid.setParam(P_VOL_S, 4095);
+    rapid.setParam(P_VOL_R, 0);
+    rapid.setParam(P_EG_AMOUNT, 4095);
+    rapid.setParam(P_EG_RELEASE, 1);
+    rapid.setParam(P_GATE, GT_LEGATO_OFF);
+    rapid.prepare(SR);
+    rapid.noteOn(60, 100);
+    renderSilence(rapid, 1500 * MS);
+    rapid.noteOff(60);
+    renderSilence(rapid, 20 * MS);
+    const float decayed = rapid.envValue(0);
+    rapid.noteOn(60, 100);
+    renderSilence(rapid, 2 * MS);
+    CHECK(decayed > 0.95f && rapid.envValue(0) > 0.95f,
+          "SP-001 rapid LEG OFF retrigger zeroed filter EG (decayed=%.4f, after=%.4f)", decayed, rapid.envValue(0));
+
+    // EGR RELEASE OFF still releases filter EG in ~5 ms after volume EG finishes.
+    Engine relOff;
+    cleanTone(relOff);
+    relOff.setParam(P_FLT_A, 0);
+    relOff.setParam(P_FLT_D, 0);
+    relOff.setParam(P_FLT_S, 4095);
+    relOff.setParam(P_FLT_R, 4095);
+    relOff.setParam(P_VOL_A, 0);
+    relOff.setParam(P_VOL_D, 0);
+    relOff.setParam(P_VOL_S, 4095);
+    relOff.setParam(P_VOL_R, 0);
+    relOff.setParam(P_EG_RELEASE, 0);
+    relOff.prepare(SR);
+    relOff.noteOn(60, 100);
+    renderSilence(relOff, 50 * MS);
+    relOff.noteOff(60);
+    renderSilence(relOff, 20 * MS);
+    CHECK(relOff.envValue(0) == 0.0f, "SP-001 EGR RELEASE OFF kept filter EG at %.4f", relOff.envValue(0));
+}
+
+static void testOsc2FreqSmoothing()
+{
+    auto freqIn = [](const std::vector<float> &sig, int from, int to) {
+        double first = -1.0, last = -1.0;
+        int crossings = 0;
+        for (int i = from + 1; i < to; i++) {
+            if (sig[i - 1] >= 0.0f || sig[i] < 0.0f) continue;
+            const double at = i - 1 + sig[i - 1] / (sig[i - 1] - sig[i]);
+            if (first < 0.0) first = at;
+            last = at;
+            crossings++;
+        }
+        return crossings >= 2 ? (double)(crossings - 1) * SR / (last - first) : 0.0;
+    };
+
+    Engine e;
+    e.setParam(P_OSC1_LEVEL, 0);
+    e.setParam(P_OSC2_LEVEL, 4095);
+    e.setParam(P_OSC2_WAVE, 0);
+    e.setParam(P_OSC2_FREQ, 2048);
+    e.setParam(P_CUTOFF, 4095);
+    e.setParam(P_RESONANCE, 0);
+    e.setParam(P_VOL_A, 0);
+    e.setParam(P_VOL_S, 4095);
+    e.prepare(SR);
+    e.noteOn(84, 127);
+    const std::vector<float> warm = play(e, 30 * MS);
+    const double fBase = freqIn(warm, 10 * MS, 30 * MS);
+
+    e.setParam(P_OSC2_FREQ, 2600);
+    const std::vector<float> sweep = play(e, 40 * MS);
+    const double fEarly = freqIn(sweep, 0, 2 * MS);
+    const double fSettled = freqIn(sweep, 25 * MS, 40 * MS);
+    const double totalCents = 1200.0 * std::log2(fSettled / fBase);
+    const double earlyCents = 1200.0 * std::log2(fEarly / fBase);
+    const double expectedCents = 1200.0 * (osc2Semitones(2600) - osc2Semitones(2048)) / 12.0;
+    CHECK(totalCents > 100.0 && std::fabs(totalCents - expectedCents) < 10.0,
+          "SP-004 OSC2 settled jump unexpected: %.1f ct (expected %.1f ct)", totalCents, expectedCents);
+    CHECK(earlyCents > 0.05 * totalCents && earlyCents < 0.45 * totalCents,
+          "SP-004 OSC2 freq jumped instead of smoothing over 4ms: early=%.1f ct, settled=%.1f ct",
+          earlyCents, totalCents);
+
+    // Hard-sync sweep: smoothing keeps the first chunk close to baseline instead of stepping immediately.
+    auto makeSync = []() {
+        Engine eng;
+        eng.setParam(P_OSC1_LEVEL, 0);
+        eng.setParam(P_OSC2_LEVEL, 4095);
+        eng.setParam(P_OSC1_OCT, OCT_8);
+        eng.setParam(P_OSC2_OCT, OCT_4);
+        eng.setParam(P_OSC2_WAVE, 1365);
+        eng.setParam(P_OSC2_FREQ, 2048);
+        eng.setParam(P_SYNC, 1);
+        eng.setParam(P_CUTOFF, 4095);
+        eng.setParam(P_RESONANCE, 0);
+        eng.setParam(P_VOL_A, 0);
+        eng.setParam(P_VOL_S, 4095);
+        eng.setVintageDriftScale(0.0f);
+        eng.prepare(SR);
+        eng.noteOn(60, 127);
+        play(eng, 20 * MS);
+        return eng;
+    };
+    Engine refSync = makeSync();
+    Engine stepSync = makeSync();
+    stepSync.setParam(P_OSC2_FREQ, 2400);
+    const std::vector<float> refOut = play(refSync, 20 * MS);
+    const std::vector<float> stepOut = play(stepSync, 20 * MS);
+    auto diffRms = [&](int from, int to) {
+        double sum = 0.0;
+        for (int i = from; i < to; i++) {
+            const double d = (double)stepOut[i] - (double)refOut[i];
+            sum += d * d;
+        }
+        return std::sqrt(sum / std::max(1, to - from));
+    };
+    const double dFirst = diffRms(16, 32);
+    const double dLate = diffRms(15 * MS, 20 * MS);
+    CHECK(dLate > 0.05 && dFirst < 0.35 * dLate,
+          "SP-004 hard-sync OSC2 step not smoothed: chunk1 diff=%.4f, late diff=%.4f", dFirst, dLate);
+}
+
 int main(int argc, char **argv)
 {
     const char *path = argc > 1 ? argv[1] : "../presets/Alan-M_Moog_Phatty_Rev1.syx";
@@ -882,15 +1048,17 @@ int main(int argc, char **argv)
     testUnisonPolySustainHold();
     testUnisonStereoSpread();
     testHpfAttenuationAndReset(bank);
+    testFilterEgDecaysWhenVolumeEgIdle();
+    testOsc2FreqSmoothing();
     {
         // Regression: ZDF Moog ladder self-oscillates cleanly and stays in tune across 1x/2x/4x OS at high cutoff
-        auto measureOsc = [](int q, int cut, float &peakOut) {
+        auto measureOsc = [](int q, int cut, int res, int totalSamples, int measureFrom, float &peakOut) {
             Engine e;
             e.prepare(44100.0);
             e.setQualityOverride(q);
             e.setParam(P_OSC1_LEVEL, 0);
             e.setParam(P_OSC2_LEVEL, 0);
-            e.setParam(P_RESONANCE, 3900);
+            e.setParam(P_RESONANCE, res);
             e.setParam(P_CUTOFF, cut);
             e.setParam(P_POLES, 3);
             e.setParam(P_VOL_A, 0);
@@ -898,11 +1066,12 @@ int main(int argc, char **argv)
             e.setParam(P_KB_AMOUNT, 0);
             e.setParam(P_EG_AMOUNT, 2048);
             e.noteOn(60, 127);
-            std::vector<float> L(44100), R(44100);
-            e.render(L.data(), R.data(), nullptr, 44100);
+            std::vector<float> L(totalSamples), R(totalSamples);
+            e.render(L.data(), R.data(), nullptr, totalSamples);
             peakOut = 0.0f;
             std::vector<double> zc;
-            for (size_t i = 22051; i < L.size(); i++) {
+            for (int i = measureFrom + 1; i < totalSamples; i++) {
+                if (!std::isfinite(L[i])) return 0.0;
                 peakOut = std::max(peakOut, std::fabs(L[i]));
                 if (L[i - 1] <= 0.0f && L[i] > 0.0f)
                     zc.push_back((double)(i - 1) - (double)L[i - 1] / (double)(L[i] - L[i - 1]));
@@ -910,14 +1079,44 @@ int main(int argc, char **argv)
             return zc.size() >= 4 ? (double)(zc.size() - 1) * 44100.0 / (zc.back() - zc.front()) : 0.0;
         };
         float pk1 = 0, pk2 = 0, pk4 = 0;
-        const double f1 = measureOsc(0, 3200, pk1);
-        const double f2 = measureOsc(1, 3200, pk2);
-        const double f4 = measureOsc(2, 3200, pk4);
+        const double f1 = measureOsc(0, 3200, 3900, 44100, 22050, pk1);
+        const double f2 = measureOsc(1, 3200, 3900, 44100, 22050, pk2);
+        const double f4 = measureOsc(2, 3200, 3900, 44100, 22050, pk4);
         CHECK(pk1 > 0.2f && pk2 > 0.2f && pk4 > 0.2f,
               "ZDF self-osc amplitude @ cut=3200: 1x=%.3f 2x=%.3f 4x=%.3f", pk1, pk2, pk4);
-        CHECK(f1 > 0.0 && f4 > 0.0 && std::fabs(1200.0 * std::log2(f2 / f4)) < 25.0 &&
-                  std::fabs(1200.0 * std::log2(f1 / f4)) < 50.0,
+        CHECK(f1 > 0.0 && f4 > 0.0 && std::fabs(1200.0 * std::log2(f2 / f4)) < 10.0 &&
+                  std::fabs(1200.0 * std::log2(f1 / f4)) < 10.0,
               "ZDF self-osc drift @ cut=3200: 1x=%.1f 2x=%.1f 4x=%.1f", f1, f2, f4);
+
+        // SP-002: sweep cutoff 100 Hz..15 kHz at 44.1 kHz, RES=4095, 4x OS flat within 10 ct and 1x/2x/4x @ 4 kHz within 10 ct
+        const float sweepHz[] = {100.0f, 1000.0f, 4000.0f, 8000.0f, 12000.0f, 15000.0f};
+        double minCt4 = 1e9, maxCt4 = -1e9;
+        for (float targetHz : sweepHz) {
+            const int cut = std::clamp((int)std::lround(4095.0 * std::log2(targetHz / 20.0) / std::log2(800.0)), 0, 4095);
+            const double refHz = cutoffHz(cut);
+            const int total = targetHz <= 200.0f ? 88200 : 44100;
+            const int from = targetHz <= 200.0f ? 44100 : 22050;
+            float pk = 0.0f;
+            const double freq4 = measureOsc(2, cut, 4095, total, from, pk);
+            const double ct4 = freq4 > 0.0 ? 1200.0 * std::log2(freq4 / refHz) : 1e9;
+            minCt4 = std::min(minCt4, ct4);
+            maxCt4 = std::max(maxCt4, ct4);
+            CHECK(pk > 0.2f && freq4 > 0.0, "SP-002 4x self-osc @ %.0f Hz failed (pk=%.3f f=%.1f)", targetHz, pk, freq4);
+            if (targetHz == 4000.0f) {
+                float p1 = 0.0f, p2 = 0.0f;
+                const double fq1 = measureOsc(0, cut, 4095, total, from, p1);
+                const double fq2 = measureOsc(1, cut, 4095, total, from, p2);
+                const double ct1 = fq1 > 0.0 ? 1200.0 * std::log2(fq1 / refHz) : 1e9;
+                const double ct2 = fq2 > 0.0 ? 1200.0 * std::log2(fq2 / refHz) : 1e9;
+                const double osSpread = std::max({ct1, ct2, ct4}) - std::min({ct1, ct2, ct4});
+                CHECK(p1 > 0.2f && p2 > 0.2f && osSpread < 10.0,
+                      "SP-002 OS spread @ 4 kHz too wide: 1x=%.2f 2x=%.2f 4x=%.2f ct (spread=%.2f)",
+                      ct1, ct2, ct4, osSpread);
+            }
+        }
+        CHECK(maxCt4 - minCt4 < 10.0,
+              "SP-002 4x self-osc drift across 100 Hz..15 kHz too wide: min=%.2f max=%.2f spread=%.2f ct",
+              minCt4, maxCt4, maxCt4 - minCt4);
 
         // Regression: out-of-range parameters, notes, sampleRate=0, and >128 noteOn calls never crash or produce NaN
         Engine eb;
