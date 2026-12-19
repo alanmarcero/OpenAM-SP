@@ -829,6 +829,9 @@ void Engine::render(float *L, float *R, const float *ext, int n)
             const double stepBeats = DIV_BEATS[P[P_ARP_DIV] == NDIV ? P[P_ARP_DIV_G] : P[P_ARP_DIV]];
             const double arpAt = hostClock ? ppq : arpPpq;
             const long step = (long)std::floor(arpAt / stepBeats);
+            // An immediate key-down within half a step of the host beat already played that beat.
+            if (arpRuns && hostClock && step == arpStep + 1 && (double)step * stepBeats <= arpGateOff)
+                arpStep = step;
             if (arpRuns && step != arpStep) {
                 arpStep = step;
                 // The notes, sorted for UP and DN, repeat across OCTAVES extra octaves.
