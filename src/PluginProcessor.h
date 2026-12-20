@@ -75,6 +75,7 @@ public:
         sp::Program prog;
         juce::File file;                             // none for the factory bank
         uint8_t model, version[2];                   // the dump's; WRITE uses them
+        juce::String group = {};
     };
     static juce::File patchFolder();
     static juce::File bankFile();                    // the bank that WRITE adds to; not in the list
