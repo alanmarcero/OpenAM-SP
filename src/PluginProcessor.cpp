@@ -133,6 +133,8 @@ SpProcessor::SpProcessor()
     }
     volumeParam = apvts.getParameter("volume");
     volumeRaw = apvts.getRawParameterValue("volume");
+    if (wrapperType != wrapperType_Undefined)
+        patchBank.loadDatabase();
     loadPrograms();
     applyProgram(programs[0].prog, true);
     cleanProgram = currentProgram();
@@ -249,10 +251,43 @@ void SpProcessor::loadPrograms()
         sp_unit_id(&f, &e.model, e.version);
         list.push_back(e);
     }
-    auto files = patchFolder().findChildFiles(juce::File::findFiles, true, "*.syx;*.SYX");
-    files.sort();
-    for (const auto &file : files)
-        addFile(file, list);
+    const auto root = patchFolder();
+    const auto zipCache = patchBank.zipCacheDirectory();
+    auto addFromFiles = [&](const std::vector<juce::File> &files, const juce::String &fallbackGroup) {
+        for (const auto &file : files) {
+            const size_t before = list.size();
+            addFile(file, list);
+            juce::String grp;
+            if (file.isAChildOf(root)) {
+                const auto dir = file.getParentDirectory();
+                grp = (dir == root) ? juce::String() : dir.getRelativePathFrom(root);
+            } else {
+                grp = fallbackGroup;
+            }
+            for (size_t k = before; k < list.size(); ++k)
+                list[k].group = grp;
+        }
+    };
+    if (root.isDirectory()) {
+        const bool skipCache = (zipCache != juce::File() && zipCache.isAChildOf(root));
+        addFromFiles(suite::PatchBankManager::collectPatchFiles(root, ".syx", juce::File(), false), {});
+        for (const auto &f : root.findChildFiles(juce::File::findFiles, false)) {
+            if (!f.isSymbolicLink() && f.hasFileExtension(".zip"))
+                addFromFiles(suite::PatchBankManager::collectPatchFiles(f, ".syx", zipCache, false),
+                             f.getFileNameWithoutExtension());
+        }
+        for (const auto &sub : root.findChildFiles(juce::File::findDirectories, false)) {
+            if (sub.isSymbolicLink() || (skipCache && (sub == zipCache || sub.isAChildOf(zipCache))))
+                continue;
+            addFromFiles(suite::PatchBankManager::collectPatchFiles(sub, ".syx", zipCache, true),
+                         sub.getFileName());
+        }
+    }
+    if (list.size() > (size_t)SP_BANK_PRESETS) {
+        std::stable_sort(list.begin() + SP_BANK_PRESETS, list.end(), [](const Entry &a, const Entry &b) {
+            return a.file.getFullPathName().compareNatural(b.file.getFullPathName()) < 0;
+        });
+    }
     programs.swap(list);
     auto snap = std::make_unique<std::vector<sp::Program>>();
     snap->reserve(programs.size());
@@ -1140,14 +1175,11 @@ void SpProcessor::refreshPatchBankIndex()
     banks.push_back(std::move(fb));
     ensureUserBank({}, patchFolder());
 
-    const auto root = patchFolder();
     for (int i = 0; i < (int)programs.size(); ++i) {
         const auto &e = programs[(size_t)i];
         if (e.file == juce::File())
             continue;
-        const auto dir = e.file.getParentDirectory();
-        const auto rel = dir == root ? juce::String() : dir.getRelativePathFrom(root);
-        auto &ub = ensureUserBank(rel, dir);
+        auto &ub = ensureUserBank(e.group, e.file.getParentDirectory());
         suite::PatchRecord r;
         r.uri = ub.id + "::" + juce::String(i);
         r.bankId = ub.id;
@@ -1160,11 +1192,62 @@ void SpProcessor::refreshPatchBankIndex()
         r.sourceFile = e.file;
         ub.patches.push_back(std::move(r));
     }
+    for (const auto &src : patchBank.externalSources()) {
+        if (!src.enabled)
+            continue;
+        const juce::File target(src.path);
+        if (!target.exists())
+            continue;
+        const auto files = suite::PatchBankManager::collectPatchFiles(
+            target, ".syx", patchBank.zipCacheDirectory(), true);
+        suite::BankRecord eb;
+        eb.id = "ext_" + src.id;
+        eb.name = target.getFileNameWithoutExtension();
+        eb.kind = suite::BankKind::User;
+        eb.readOnly = true;
+        eb.originalIndex = (int)banks.size();
+        eb.folderPath = target;
+        int bankSlot = 0;
+        for (size_t fi = 0; fi < files.size(); ++fi) {
+            std::vector<Entry> found;
+            addFile(files[fi], found);
+            for (size_t pi = 0; pi < found.size(); ++pi) {
+                suite::PatchRecord r;
+                r.uri = eb.id + "::" + juce::String((int)fi) + "::" + juce::String((int)pi);
+                r.bankId = eb.id;
+                r.bankIndex = eb.originalIndex;
+                r.slotIndex = bankSlot++;
+                r.name = found[pi].name;
+                r.stdCategory = suite::mapNativeCategoryToStandard({}, r.name);
+                r.contentHash = computePresetHash(found[pi].prog);
+                r.readOnly = true;
+                r.sourceFile = files[fi];
+                eb.patches.push_back(std::move(r));
+            }
+        }
+        banks.push_back(std::move(eb));
+    }
     patchBank.setBanks(std::move(banks));
 }
 
 bool SpProcessor::loadPatchRecord(const suite::PatchRecord &r)
 {
+    if (r.bankId.startsWith("ext_") && r.sourceFile.existsAsFile()) {
+        std::vector<Entry> found;
+        addFile(r.sourceFile, found);
+        if (!found.empty()) {
+            const size_t idx = (size_t)juce::jlimit(0, (int)found.size() - 1,
+                                                    r.uri.fromLastOccurrenceOf("::", false, false).getIntValue());
+            midiCc.clearPerformance();
+            applyProgram(found[idx].prog, true);
+            cleanProgram = currentProgram();
+            patchBank.recordRecent(r.uri);
+            captureUndoSnapshot();
+            lastSession.markDirty();
+            return true;
+        }
+        return false;
+    }
     if (r.slotIndex >= 0 && r.slotIndex < programCount()) {
         setCurrentProgram(r.slotIndex);
         patchBank.recordRecent(r.uri);

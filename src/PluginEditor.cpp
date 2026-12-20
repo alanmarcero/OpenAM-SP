@@ -1661,6 +1661,7 @@ void SpEditor::toggleBrowser()
             proc.deleteUserBankFolder(id);
             if (browserOverlay) browserOverlay->reload();
         };
+        cb.onRescan = [this] { proc.rescan(); };
         browserOverlay = std::make_unique<suite::PatchBrowserComponent>(proc.patchBank, std::move(cb));
         addChildComponent(*browserOverlay);
     }
