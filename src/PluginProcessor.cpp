@@ -475,6 +475,7 @@ void SpProcessor::reset()
     engine.panic();
     safetyLimiter.reset();
     postFxRack.reset();
+    masterGainRamp.snap();
 }
 
 void SpProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
@@ -497,7 +498,7 @@ void SpProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     }
     for (int i = NPATCH; i < NPARAM; i++)
         sent[i] = UNSENT;
-    lastGain = -1.0f;
+    masterGainRamp.prepare(currentSampleRate);
     setLatencySamples(safetyLimiter.latencySamples());
 }
 
@@ -725,6 +726,18 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     const int maxSlice = monoOut ? juce::jmax(1, (int)monoScratchR.size()) : n;
 
     const auto rt = rtSettingsBuf.read();
+    // Release held notes and pedal when MIDI routing settings change so note-offs are never stranded.
+    if (rt.midiChannelFilter != lastMidiFilter || rt.scaleLockType != lastScaleType
+        || rt.scaleLockRoot != lastScaleRoot || rt.mpeEnabled != lastMpeEnabled
+        || rt.sustainInverted != lastSustainInv) {
+        lastMidiFilter = rt.midiChannelFilter;
+        lastScaleType = rt.scaleLockType;
+        lastScaleRoot = rt.scaleLockRoot;
+        lastMpeEnabled = rt.mpeEnabled;
+        lastSustainInv = rt.sustainInverted;
+        engine.resetControllers();
+        engine.allOff();
+    }
     const auto ts = rtTuningBuf.read();
     engine.setMicrotuning(ts.cents, ts.masterCents, ts.custom);
     engine.setVintageDriftScale(rt.vintageDrift * 2.0f);
@@ -789,8 +802,6 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     if (vol < 0.0f)
         vol = midiCc.valueFor(volumeRaw);
     const float gain = vol * vol * 2.0f;
-    if (lastGain < 0.0f)
-        lastGain = gain;
 
     if (clearClipPending.exchange(false, std::memory_order_relaxed))
         safetyLimiter.clearClip();
@@ -846,15 +857,10 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         }
         renderTo(sliceLen);
 
-        const float g0 = lastGain + (gain - lastGain) * ((float)sliceStart / (float)n);
-        const float g1 = (sliceEnd == n) ? gain : (lastGain + (gain - lastGain) * ((float)sliceEnd / (float)n));
-        if (monoOut) {
-            buffer.applyGainRamp(0, sliceStart, sliceLen, g0, g1);
-            const float step = (g1 - g0) / (float)sliceLen;
-            for (int i = 0; i < sliceLen; ++i)
-                R[i] *= g0 + step * (float)i;
-        } else {
-            buffer.applyGainRamp(sliceStart, sliceLen, g0, g1);
+        for (int i = 0; i < sliceLen; ++i) {
+            const float g = masterGainRamp.next(gain);
+            L[i] *= g;
+            R[i] *= g;
         }
 
         /* Optional Post-FX Rack (bypassed by default) + Safety Limiter */
@@ -883,7 +889,6 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             captureWritePos.store(wp, std::memory_order_relaxed);
         }
     }
-    lastGain = gain;
 
     if (auditionActive) {
         auditionSamplesLeft -= n;

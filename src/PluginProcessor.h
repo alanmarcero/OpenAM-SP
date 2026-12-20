@@ -153,7 +153,30 @@ private:
     std::atomic<float> *volumeRaw = nullptr;
     int sent[sp::NPARAM] = {};
     int program = 0;
-    float lastGain = -1.0f;
+    struct LinearGainRamp {
+        float cur = -1.0f, target = 0.0f, step = 0.0f;
+        int len = 240, left = 0;
+        void prepare(double sr, float sec = 0.005f) noexcept {
+            len = juce::jmax(1, (int)std::lround(juce::jmax(1.0, sr) * (double)sec));
+            cur = -1.0f;
+            left = 0;
+        }
+        void snap() noexcept { cur = -1.0f; left = 0; }
+        float next(float to) noexcept {
+            if (cur < 0.0f) {
+                cur = target = to;
+                left = 0;
+            } else if (std::fabs(to - target) > 0.0f) {
+                target = to;
+                step = (target - cur) / (float)len;
+                left = len;
+            }
+            if (left > 0)
+                cur = (--left > 0) ? (cur + step) : target;
+            return cur;
+        }
+    };
+    LinearGainRamp masterGainRamp;
     std::vector<float> extBuf = std::vector<float>(512);
     std::vector<float> monoScratchR = std::vector<float>(4096);
     std::atomic<bool> panicNow{false};
@@ -185,6 +208,11 @@ private:
     int auditionSamplesLeft = 0;
     bool auditionActive = false;
     bool bypassed = false;
+    int lastMidiFilter = 0;
+    int lastScaleType = 0;
+    int lastScaleRoot = 0;
+    bool lastMpeEnabled = false;
+    bool lastSustainInv = false;
     double currentSampleRate = 48000.0;
     juce::AudioBuffer<float> captureRing;
     std::atomic<int> captureWritePos{0};
