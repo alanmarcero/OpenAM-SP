@@ -69,31 +69,62 @@ static void cleanTone(Engine &engine)
 
 static void testPresetsRender(const sp_dump_t &bank)
 {
-    // Each preset plays at 44.1 kHz, then at 96 kHz.
-    for (int run = 0; run < 2 * SP_BANK_PRESETS; run++) {
-        const int index = run / 2;
-        const float sampleRate = run % 2 ? 96000.0f : 44100.0f;
-        Engine engine;
+    // Each preset plays at 44.1, 48, and 96 kHz with mod wheel down and up separately, checking both L & R.
+    for (int index = 0; index < SP_BANK_PRESETS; index++) {
         const Program preset{bank.preset[index]};
-        for (int param = 0; param < NPATCH; param++) engine.setParam(param, programValue(preset, param));
-        engine.prepare(sampleRate);
+        for (float sampleRate : {44100.0f, 48000.0f, 96000.0f}) {
+            for (float wheel : {0.0f, 1.0f}) {
+                Engine engine;
+                for (int param = 0; param < NPATCH; param++) engine.setParam(param, programValue(preset, param));
+                engine.prepare(sampleRate);
+                engine.modWheel(wheel);
 
-        // The two high notes play with the mod wheel up.
-        std::vector<float> output;
-        for (int note : {36, 48, 60, 72}) {
-            engine.modWheel(note >= 60 ? 1.0f : 0.0f);
-            engine.noteOn(note, 100);
-            const std::vector<float> held = play(engine, (int)(0.3f * sampleRate));
-            engine.noteOff(note);
-            const std::vector<float> tail = play(engine, (int)(0.1f * sampleRate));
-            output.insert(output.end(), held.begin(), held.end());
-            output.insert(output.end(), tail.begin(), tail.end());
+                auto renderHold = [&](int note, float sec) {
+                    engine.noteOn(note, 100);
+                    auto held = playStereo(engine, (int)(sec * sampleRate));
+                    engine.noteOff(note);
+                    auto tail = playStereo(engine, (int)(0.1f * sampleRate));
+                    held.first.insert(held.first.end(), tail.first.begin(), tail.first.end());
+                    held.second.insert(held.second.end(), tail.second.begin(), tail.second.end());
+                    return held;
+                };
+
+                float peakL = 0.0f, peakR = 0.0f;
+                bool finite = true;
+                double sumL = 0.0, sumR = 0.0;
+                size_t totalFrames = 0;
+                for (int note : {36, 48, 60, 72}) {
+                    const auto [L, R] = renderHold(note, 0.5f);
+                    totalFrames += L.size();
+                    for (size_t i = 0; i < L.size(); i++) {
+                        if (!std::isfinite(L[i]) || !std::isfinite(R[i])) finite = false;
+                        peakL = std::max(peakL, std::fabs(L[i]));
+                        peakR = std::max(peakR, std::fabs(R[i]));
+                        sumL += (double)L[i] * (double)L[i];
+                        sumR += (double)R[i] * (double)R[i];
+                    }
+                }
+                if (peakL < 0.002f || peakR < 0.002f) {
+                    const auto [L, R] = renderHold(60, 1.5f);
+                    totalFrames += L.size();
+                    for (size_t i = 0; i < L.size(); i++) {
+                        if (!std::isfinite(L[i]) || !std::isfinite(R[i])) finite = false;
+                        peakL = std::max(peakL, std::fabs(L[i]));
+                        peakR = std::max(peakR, std::fabs(R[i]));
+                        sumL += (double)L[i] * (double)L[i];
+                        sumR += (double)R[i] * (double)R[i];
+                    }
+                }
+                const float rmsL = (float)std::sqrt(sumL / (double)std::max<size_t>(1, totalFrames));
+                const float rmsR = (float)std::sqrt(sumR / (double)std::max<size_t>(1, totalFrames));
+                CHECK(finite && peakL < 1.5f && peakR < 1.5f,
+                      "preset %d @%.0f Hz mw=%.0f: finite %d, peakL %.3f, peakR %.3f",
+                      index + 1, sampleRate, wheel, finite, peakL, peakR);
+                CHECK(rmsL > 1e-4f && rmsR > 1e-4f && peakL > 0.002f && peakR > 0.002f,
+                      "preset %d @%.0f Hz mw=%.0f: silent/quiet rmsL=%.5f rmsR=%.5f peakL=%.4f peakR=%.4f",
+                      index + 1, sampleRate, wheel, rmsL, rmsR, peakL, peakR);
+            }
         }
-
-        const bool finite = std::all_of(output.begin(), output.end(), [](float sample) { return std::isfinite(sample); });
-        const auto [low, high] = std::minmax_element(output.begin(), output.end());
-        const float peak = std::max(-*low, *high);
-        CHECK(finite && peak < 1.5f, "preset %d at %.0f Hz: finite %d, peak %.2f", index + 1, sampleRate, finite, peak);
     }
 }
 
