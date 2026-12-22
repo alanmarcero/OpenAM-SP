@@ -4,6 +4,7 @@
 // Each parameter holds the value that the unit stores (Params.h). Call every function from the audio thread.
 #pragma once
 #include "Params.h"
+#include "AnalogUnison.h"
 
 namespace sp
 {
@@ -39,6 +40,7 @@ public:
     // ppq: the host's position in quarter notes.
     void host(bool playing, double ppq, double bpm);
 
+    void setAnalogUnison(int model, float vintage, float body);
     void setVintageDriftScale(float s) { vintageDriftScale = s < 0.0f ? 0.0f : (s > 2.0f ? 2.0f : s); }
     void setStereoVoiceSpread(float s) { stereoVoiceSpread = s < 0.0f ? 0.0f : (s > 1.0f ? 1.0f : s); }
     void setBendRangeOverride(int semis) { bendRangeOverride = semis < 0 ? 0 : (semis > 48 ? 48 : semis); }
@@ -82,6 +84,11 @@ private:
         int mpeChannel = 0;
         float polyPress = 0.0f;
         int uniSlot = 0, uniCount = 1;
+        bool oscStarted = false, retiring = false;
+        float join = 1.0f;
+        uint64_t idleSamples = 0;
+        openam_unison::Body body;
+        openam_unison::Transition transition;
         uint32_t groupId = 0;
         bool gate = false, running = false;
         float pitch = 60.0f;                         // after glide
@@ -103,6 +110,9 @@ private:
         float hpfIc1 = 0.0f, hpfIc2 = 0.0f;          // 12 dB/oct Butterworth SVF HPF
     };
 
+    openam_unison::Settings unison;
+    openam_unison::SumStage sumStage;
+    void assignUnison(int count, const int *indices, int note, bool legato, int keep = 0);
     void play(Voice &v, int note, int velocity, bool legato, int gateMode);
     void release(int note);
     void monoFollow(bool legato);

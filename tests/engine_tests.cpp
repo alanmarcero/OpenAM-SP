@@ -4,6 +4,7 @@
 //   cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release && cmake --build build-tests
 //   build-tests/engine_tests presets/Alan-M_Moog_Phatty_Rev1.syx
 #include "Engine.h"
+#include "UnisonAudio.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -715,6 +716,58 @@ static void testUnisonMonoVoicesAndLiveChange()
 
 static void testUnisonDetuneEffect()
 {
+    const auto heldClassic = [](bool resize) {
+        Engine synth;
+        synth.setParam(P_UNISON, UN_MONO);
+        synth.setParam(P_UNISON_VOICES, 8);
+        cleanTone(synth);
+        synth.noteOn(60, 100);
+        play(synth, 100 * MS);
+        if (resize) {
+            synth.setParam(P_UNISON_VOICES, 3);
+            synth.setParam(P_UNISON_VOICES, 8);
+        }
+        return playStereo(synth, 20 * MS);
+    };
+    CHECK(heldClassic(true) == heldClassic(false), "Resizing Classic between samples restarted active oscillators");
+
+    const auto renderStack = [](int model, float body, bool pair, bool poly) {
+        Engine synth;
+        synth.setParam(P_UNISON, poly ? UN_POLY : UN_MONO);
+        synth.setParam(P_UNISON_VOICES, 8);
+        synth.setParam(P_OSC2_LEVEL, pair ? 4095 : 0);
+        synth.setParam(P_OSC2_FREQ, 2062);
+        synth.setAnalogUnison(model, 1.0f, body);
+        synth.prepare(SR);
+        synth.noteOn(60, 100);
+        return play(synth, 2000 * MS);
+    };
+    const auto analog = renderStack(1, 1, false, false);
+    const auto classic = renderStack(0, 1, false, false);
+    CHECK(rmsIn(analog, 10 * MS, 50 * MS) > rmsIn(classic, 10 * MS, 50 * MS), "weak mono unison attack");
+    CHECK(unison_test::dipDb(analog) > -7.0, "analog SP dip %.2f", unison_test::dipDb(analog));
+    CHECK(unison_test::dipDb(renderStack(1, 1, false, true)) > -7.0, "weak analog poly unison");
+    CHECK(renderStack(1, 1, true, false) == renderStack(1, 0, true, false), "Body changed balanced VCO beating");
+
+    Engine held;
+    held.setAnalogUnison(1, 1, 1);
+    held.setParam(P_UNISON, UN_MONO);
+    held.setParam(P_UNISON_VOICES, 4);
+    held.setParam(P_EG_RELEASE, 1);
+    held.setParam(P_VOL_R, 4095);
+    held.prepare(SR);
+    held.noteOn(60, 100);
+    play(held, 100 * MS);
+    held.setParam(P_UNISON_VOICES, 16);
+    play(held, 20 * MS);
+    CHECK(held.voicesSounding() == 16, "Analog expansion while held");
+    held.setParam(P_UNISON_VOICES, 4);
+    play(held, 20 * MS);
+    CHECK(held.voicesSounding() == 4, "Remove voices independently of release");
+    held.noteOff(60);
+    play(held, 50 * MS);
+    CHECK(held.voicesSounding() == 4, "A real note-off still uses the patch release");
+
     auto renderDetune = [](int detune) {
         Engine engine;
         engine.setParam(P_UNISON, UN_MONO);
@@ -816,13 +869,15 @@ static void testUnisonPolySustainHold()
 
 static void testUnisonStereoSpread()
 {
-    auto renderSpread = [](int spread) {
+    auto renderSpread = [](int spread, int model = 0, float globalSpread = 0.0f) {
         Engine engine;
         engine.setParam(P_UNISON, UN_MONO);
         engine.setParam(P_UNISON_VOICES, 6);
         engine.setParam(P_UNISON_DETUNE, 20);
         engine.setParam(P_UNISON_SPREAD, spread);
         cleanTone(engine);
+        engine.setAnalogUnison(model, 1, 1);
+        engine.setStereoVoiceSpread(globalSpread);
         engine.noteOn(60, 100);
         return playStereo(engine, 200 * MS);
     };
@@ -831,6 +886,9 @@ static void testUnisonStereoSpread()
     float maxMonoDiff = 0.0f;
     for (size_t i = 0; i < mL.size(); i++) maxMonoDiff = std::max(maxMonoDiff, std::fabs(mL[i] - mR[i]));
     CHECK(maxMonoDiff < 1e-6f, "unison spread 0%% is not mono (max |L-R| = %.6f)", maxMonoDiff);
+
+    const auto global = renderSpread(0, 1, 1);
+    CHECK(global.first != global.second && global == renderSpread(100, 1), "Global spread should widen the Analog stack");
 
     const auto [sL, sR] = renderSpread(100);
     std::vector<float> mid(sL.size()), side(sL.size());

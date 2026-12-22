@@ -776,6 +776,7 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     const auto ts = rtTuningBuf.read();
     engine.setMicrotuning(ts.cents, ts.masterCents, ts.custom);
     engine.setVintageDriftScale(rt.vintageDrift * 2.0f);
+    engine.setAnalogUnison(rt.unisonModel, rt.unisonVintage, rt.unisonBody);
     engine.setStereoVoiceSpread(rt.voiceSpread);
     engine.setBendRangeOverride(rt.pitchBendRangeOverride);
     engine.setPolyLimitOverride(rt.polyphonyLimit);
@@ -1007,6 +1008,11 @@ void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
             publishRtSettings();
             updateTuningSnapshot();
             xml->removeChildElement(extXml, true);
+        } else {
+            extendedSettings.rt.unisonModel = 0;
+            extendedSettings.rt.unisonVintage = 1.0f;
+            extendedSettings.rt.unisonBody = 1.0f;
+            publishRtSettings();
         }
         if (auto *abXml = xml->getChildByName("OpenAMAbCompare")) {
             abSlots.fromXml(abXml);
