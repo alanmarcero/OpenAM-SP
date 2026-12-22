@@ -1154,12 +1154,23 @@ void Engine::render(float *L, float *R, const float *ext, int n)
         bool analogBus = false;
         std::fill(L + done, L + done + len, 0.0f);
         std::fill(R + done, R + done + len, 0.0f);
+        const float fourK = 4.0f * kres;
+        const float inScale = 0.36f * (1.0f + 1.2f * kres + 0.22f * fourK);
+        const bool pitch1Fixed = (modDepth[MD_PITCH] == 0.0f);
+        const bool pitch2Fixed = (osc2Depth == 0.0f);
+        const bool filtModFixed = (modDepth[MD_FILTER] == 0.0f);
         for (int idx = 0; idx < VOICE_POOL; idx++) {
             Voice &v = voices[idx];
             if (!v.running && idx > 0) continue;
             const bool analog = unison.model && v.uniCount >= 4 && v.running;
             analogBus |= analog;
             const bool shapeBody = v.body.target != 0.0f || std::fabs(v.body.gain) > 1e-5f;
+            const float fixedDt1 = (v.running && pitch1Fixed) ? (std::clamp(noteHz(v.pitch1), 1.0f, 0.45f * osr) * odt) : 0.0f;
+            const float fixedDt2 = (v.running && pitch2Fixed) ? (std::clamp(noteHz(v.pitch2), 1.0f, 0.45f * osr) * odt) : 0.0f;
+            const bool gFixed = v.running && filtModFixed && (v.cutFrom == v.cutTo);
+            const float fixedG = gFixed
+                ? std::tan(std::min(PI * std::clamp(20.0f * std::exp2(std::clamp(v.cutFrom, -1.0f, 10.2f)), 8.0f, 0.42f * osr) * odt, 1.38f))
+                : 0.0f;
             for (int i = 0; i < len; i++) {
                 // The LFO runs in every voice, sounding or not.
                 v.lfoPhase += lfoStep;
@@ -1195,16 +1206,17 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     b[6] = white * 0.115926f;
                 }
 
-                const float dt1 = std::clamp(noteHz(v.pitch1 + mod * modDepth[MD_PITCH]), 1.0f, 0.45f * osr) * odt;
-                const float dt2 = std::clamp(noteHz(v.pitch2 + mod * osc2Depth), 1.0f, 0.45f * osr) * odt;
+                const float dt1 = pitch1Fixed ? fixedDt1 : (std::clamp(noteHz(v.pitch1 + mod * modDepth[MD_PITCH]), 1.0f, 0.45f * osr) * odt);
+                const float dt2 = pitch2Fixed ? fixedDt2 : (std::clamp(noteHz(v.pitch2 + mod * osc2Depth), 1.0f, 0.45f * osr) * odt);
                 const float w1 = std::max(0.0f, wave1 + mod * modDepth[MD_WAVE]);
                 const float w2 = std::max(0.0f, wave2 + mod * modDepth[MD_WAVE]);
-                const float octaves = v.cutFrom + (v.cutTo - v.cutFrom) * t + mod * modDepth[MD_FILTER];
-                const float hz = std::clamp(20.0f * std::exp2(std::clamp(octaves, -1.0f, 10.2f)), 8.0f, 0.42f * osr);
-                const float g = std::tan(std::min(PI * hz * odt, 1.38f));
+                float g = fixedG;
+                if (!gFixed) {
+                    const float octaves = v.cutFrom + (v.cutTo - v.cutFrom) * t + mod * modDepth[MD_FILTER];
+                    const float hz = std::clamp(20.0f * std::exp2(std::clamp(octaves, -1.0f, 10.2f)), 8.0f, 0.42f * osr);
+                    g = std::tan(std::min(PI * hz * odt, 1.38f));
+                }
                 const float input = ext ? ext[done + i] : 0.0f;
-                const float fourK = 4.0f * kres;
-                const float inScale = 0.36f * (1.0f + 1.2f * kres + 0.22f * fourK);
                 float oversampled[MAX_OS];
                 for (int s = 0; s < os; s++) {
                     const float raw1 = morphWave(v.ph1, dt1, w1);

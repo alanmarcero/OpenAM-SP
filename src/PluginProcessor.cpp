@@ -129,10 +129,12 @@ SpProcessor::SpProcessor()
     for (int p = 0; p < NPARAM; p++) {
         params[p] = apvts.getParameter(PARAMS[p].id);
         raw[p] = apvts.getRawParameterValue(PARAMS[p].id);
+        ccEntries[p] = midiCc.findEntry(raw[p]);
         ccFollow[(size_t)p].store(-1);
     }
     volumeParam = apvts.getParameter("volume");
     volumeRaw = apvts.getRawParameterValue("volume");
+    ccVolumeEntry = midiCc.findEntry(volumeRaw);
     if (wrapperType != wrapperType_Undefined)
         patchBank.loadDatabase();
     loadPrograms();
@@ -143,7 +145,7 @@ SpProcessor::SpProcessor()
     undoMgr.reset(captureFullStateBlob());
     abSlots.captureCurrentIntoActive(captureFullStateBlob());
     lastSession.initialize();
-    startTimerHz(30);
+    ensureTimerStarted();
 }
 
 SpProcessor::~SpProcessor()
@@ -153,7 +155,44 @@ SpProcessor::~SpProcessor()
     closePorts();
 }
 
-int SpProcessor::value(int p) const { return (int)std::lround(midiCc.valueFor(raw[p])); }
+void SpProcessor::ensureTimerStarted()
+{
+    if (!isTimerRunning() && juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+        startTimerHz(30);
+}
+
+int SpProcessor::value(int p) const
+{
+    return (int)std::lround(MidiCcMapping::valueForEntry(ccEntries[p], raw[p]));
+}
+
+float SpProcessor::volumeValue() const noexcept
+{
+    return MidiCcMapping::valueForEntry(ccVolumeEntry, volumeRaw);
+}
+
+juce::String SpProcessor::activePatchDisplayName() const
+{
+    if (activeDisplayNameOverride.isNotEmpty())
+        return activeDisplayNameOverride;
+    if (program >= 0 && program < programCount())
+        return programs[(size_t)program].name;
+    return {};
+}
+
+juce::String SpProcessor::currentPatchUri() const
+{
+    if (activePatchUriOverride.isNotEmpty())
+        return activePatchUriOverride;
+    if (program >= 0 && program < SP_BANK_PRESETS)
+        return "factory::" + juce::String(program);
+    if (program >= SP_BANK_PRESETS && program < programCount()) {
+        const auto &e = programs[(size_t)program];
+        const auto key = e.group.isEmpty() ? juce::String("User Patches") : e.group;
+        return "user:" + key + "::" + juce::String(program);
+    }
+    return {};
+}
 
 void SpProcessor::setValue(int p, int v)
 {
@@ -201,9 +240,12 @@ void SpProcessor::setCurrentProgram(int index)
     if (index < 0 || index >= programCount())
         return;
     program = index;
+    activeDisplayNameOverride.clear();
+    activePatchUriOverride.clear();
     midiCc.clearPerformance();
     applyProgram(programs[(size_t)index].prog, true);
     cleanProgram = currentProgram();
+    patchChangeSeq.fetch_add(1, std::memory_order_release);
     if (!applyingState)
         captureUndoSnapshot();
     updateHostDisplay(ChangeDetails().withProgramChanged(true).withNonParameterStateChanged(true));
@@ -229,7 +271,7 @@ bool SpProcessor::edited() const
 {
     if (program < 0 || program >= programCount())
         return false;
-    const Program &s = programs[(size_t)program].prog;
+    const Program &s = activeDisplayNameOverride.isNotEmpty() ? cleanProgram : programs[(size_t)program].prog;
     for (int i = 0; i < NPATCH; i++)
         if (value(i) != programValue(s, i))
             return true;
@@ -457,26 +499,26 @@ void SpProcessor::handleSysex(const uint8_t *d, size_t n)
     dumpNews = "RECEIVED\n" + name;
 }
 
-void SpProcessor::timerCallback()
+void SpProcessor::pumpMessageThreadSync()
 {
     const int wantedLat = safetyLimiter.latencySamples();
     if (getLatencySamples() != wantedLat)
         setLatencySamples(wantedLat);
 
-    const uint32_t seq = pcSeq.load();
-    const int index = pcProgram.exchange(-1);
+    const uint32_t seq = pcSeq.load(std::memory_order_acquire);
+    const int index = pcProgram.exchange(-1, std::memory_order_acq_rel);
     if (index >= 0 && index < programCount())
         setCurrentProgram(index);
-    pcDone.store(seq);
+    pcDone.store(seq, std::memory_order_release);
 
     for (int p = 0; p < NPARAM; p++) {
-        int v = ccFollow[(size_t)p].load();
+        int v = ccFollow[(size_t)p].load(std::memory_order_relaxed);
         if (v < 0)
             continue;
         params[p]->setValueNotifyingHost(params[p]->convertTo0to1((float)v));
         ccFollow[(size_t)p].compare_exchange_strong(v, -1);
     }
-    float vol = ccVolume.load();
+    float vol = ccVolume.load(std::memory_order_relaxed);
     if (vol >= 0.0f) {
         volumeParam->setValueNotifyingHost(vol);
         ccVolume.compare_exchange_strong(vol, -1.0f);
@@ -494,6 +536,11 @@ void SpProcessor::timerCallback()
     }
     for (const auto &m : fromPort)
         handleSysex(m.data(), m.size());
+}
+
+void SpProcessor::timerCallback()
+{
+    pumpMessageThreadSync();
 }
 
 bool SpProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
@@ -836,7 +883,7 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
 
     float vol = ccVolume.load(std::memory_order_relaxed);
     if (vol < 0.0f)
-        vol = midiCc.valueFor(volumeRaw);
+        vol = volumeValue();
     const float gain = vol * vol * 2.0f;
 
     if (clearClipPending.exchange(false, std::memory_order_relaxed))
@@ -958,6 +1005,10 @@ void SpProcessor::getStateInformation(juce::MemoryBlock &destData)
 {
     auto state = apvts.copyState();
     state.setProperty("program", program, nullptr);
+    if (activeDisplayNameOverride.isNotEmpty())
+        state.setProperty("activeDisplayName", activeDisplayNameOverride, nullptr);
+    if (activePatchUriOverride.isNotEmpty())
+        state.setProperty("activePatchUri", activePatchUriOverride, nullptr);
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     midiCc.writeState(state);
@@ -1023,6 +1074,8 @@ void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
         state.removeChild(state.getChildWithName("MidiCcMappings"), nullptr);
         state.removeChild(state.getChildWithName("LockedParams"), nullptr);
         program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
+        activeDisplayNameOverride = state.getProperty("activeDisplayName", "").toString();
+        activePatchUriOverride = state.getProperty("activePatchUri", "").toString();
         uiScale = (float)(double)state.getProperty("uiScale", 0.75);
         uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
         apvts.replaceState(state);
@@ -1036,6 +1089,8 @@ void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
                 setProgramValue(p, i, value(i));
             applyProgram(p, false);
         }
+        cleanProgram = currentProgram();
+        patchChangeSeq.fetch_add(1, std::memory_order_release);
         applyingState = false;
     }
 
@@ -1245,10 +1300,14 @@ bool SpProcessor::loadPatchRecord(const suite::PatchRecord &r)
             const size_t idx = (size_t)juce::jlimit(0, (int)found.size() - 1,
                                                     r.uri.fromLastOccurrenceOf("::", false, false).getIntValue());
             midiCc.clearPerformance();
+            activeDisplayNameOverride = found[idx].name.isNotEmpty() ? found[idx].name : r.name;
+            activePatchUriOverride = r.uri;
             applyProgram(found[idx].prog, true);
             cleanProgram = currentProgram();
+            patchChangeSeq.fetch_add(1, std::memory_order_release);
             patchBank.recordRecent(r.uri);
             captureUndoSnapshot();
+            updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
             lastSession.markDirty();
             return true;
         }
@@ -1269,15 +1328,20 @@ void SpProcessor::loadInitPatch()
     for (int i = 0; i < NPATCH; ++i)
         setProgramValue(p, i, PARAMS[i].def);
     midiCc.clearPerformance();
+    activeDisplayNameOverride = "Init Patch";
+    activePatchUriOverride.clear();
     applyProgram(p, true);
     cleanProgram = currentProgram();
+    patchChangeSeq.fetch_add(1, std::memory_order_release);
     captureUndoSnapshot();
+    updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
     lastSession.markDirty();
 }
 
 void SpProcessor::revertCurrentPatch()
 {
     applyProgram(cleanProgram, true);
+    patchChangeSeq.fetch_add(1, std::memory_order_release);
     captureUndoSnapshot();
     lastSession.markDirty();
 }
@@ -1315,8 +1379,14 @@ bool SpProcessor::pastePatchFromClipboard()
         return false;
     Program p;
     std::memcpy(p.raw.b, mb.getData(), SP_PRESET_SIZE);
+    const auto pastedName = presetName(p.raw);
+    if (pastedName.isNotEmpty())
+        activeDisplayNameOverride = pastedName;
+    activePatchUriOverride.clear();
     applyProgram(p, true);
+    patchChangeSeq.fetch_add(1, std::memory_order_release);
     captureUndoSnapshot();
+    updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
     lastSession.markDirty();
     return true;
 }
@@ -1522,6 +1592,10 @@ void SpProcessor::deleteUserBankFolder(const juce::String &bankId)
     }
 }
 
-juce::AudioProcessorEditor *SpProcessor::createEditor() { return new SpEditor(*this); }
+juce::AudioProcessorEditor *SpProcessor::createEditor()
+{
+    ensureTimerStarted();
+    return new SpEditor(*this);
+}
 
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new SpProcessor(); }

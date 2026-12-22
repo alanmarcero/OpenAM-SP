@@ -184,7 +184,9 @@ class KnobBody : public Part
 public:
     KnobBody(juce::Point<float> c, KnobSize s)
         : Part(juce::Rectangle<float>(2.0f * KNOBS[(int)s].reach, 2.0f * KNOBS[(int)s].reach).withCentre(c),
-               juce::Rectangle<float>(2.0f * KNOBS[(int)s].skirt, 2.0f * KNOBS[(int)s].skirt).withCentre(c)),
+               juce::Rectangle<float>(2.0f * (s == KnobSize::big ? KNOBS[(int)s].reach : KNOBS[(int)s].skirt + 1.5f),
+                                      2.0f * (s == KnobSize::big ? KNOBS[(int)s].reach : KNOBS[(int)s].skirt + 1.5f))
+                   .withCentre(c)),
           centre(c), size(s) {}
     void paintMm(juce::Graphics &g) override
     {
@@ -236,13 +238,15 @@ public:
             panel.proc.midiCc.showMenu(panel.params[held]->paramID, *this);
             return;
         }
+        dragging = true;
         startV = panel.position(held);
         panel.params[held]->beginChangeGesture();
         panel.touch(held);
+        panel.poll();
     }
     void mouseDrag(const juce::MouseEvent &e) override
     {
-        if (right)
+        if (right || !dragging)
             return;
         const float dy = startY - e.position.y;
         const bool fine = e.mods.isShiftDown();
@@ -250,19 +254,26 @@ public:
         auto *q = panel.params[held];
         panel.touch(held);
         if (q->getNumSteps() <= 40) {
-            q->setValueNotifyingHost(q->convertTo0to1(q->convertFrom0to1(startV) + (float)n));
-            return;
+            const auto &range = q->getNormalisableRange();
+            const float nextPlain = juce::jlimit(range.start, range.end, q->convertFrom0to1(startV) + (float)n);
+            q->setValueNotifyingHost(q->convertTo0to1(nextPlain));
+        } else {
+            q->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, startV + dy / (fine ? 900.0f : 220.0f)));
         }
-        q->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, startV + dy / (fine ? 900.0f : 220.0f)));
+        panel.poll();
     }
     void mouseUp(const juce::MouseEvent &) override
     {
-        if (!right)
-            panel.params[held]->endChangeGesture();
+        if (right || !dragging)
+            return;
+        dragging = false;
+        panel.params[held]->endChangeGesture();
+        panel.proc.captureUndoSnapshot();
+        panel.poll();
     }
     void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &w) override
     {
-        if (!panel.proc.extendedSettings.scrollWheelEnabled)
+        if (!panel.proc.extendedSettings.scrollWheelEnabled || dragging)
             return;
         const int d = (w.deltaY > 0.0f) - (w.deltaY < 0.0f);
         if (d == 0)
@@ -276,16 +287,28 @@ public:
         q->beginChangeGesture();
         q->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, panel.position(p) + (float)d * by));
         q->endChangeGesture();
+        panel.proc.captureUndoSnapshot();
         panel.touch(p);
+        panel.poll();
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
     {
         if (isMenuTrigger(e))
             return;
-        auto *q = panel.params[target()];
-        q->beginChangeGesture();
-        q->setValueNotifyingHost(q->getDefaultValue());
-        q->endChangeGesture();
+        const int p = dragging ? held : target();
+        auto *q = panel.params[p];
+        if (dragging) {
+            dragging = false;
+            q->setValueNotifyingHost(q->getDefaultValue());
+            q->endChangeGesture();
+        } else {
+            q->beginChangeGesture();
+            q->setValueNotifyingHost(q->getDefaultValue());
+            q->endChangeGesture();
+        }
+        panel.proc.captureUndoSnapshot();
+        panel.touch(p);
+        panel.poll();
     }
 
 private:
@@ -294,6 +317,7 @@ private:
     float shown = -1.0f, startY = 0.0f, startV = 0.0f;
     int held = 0;
     bool right = false;
+    bool dragging = false;
 };
 
 // A vertical slider for a single parameter (HPF on EDIT). Drag up or down (shift: finely), wheel, double-click to reset.
@@ -320,27 +344,34 @@ public:
             panel.proc.midiCc.showMenu(panel.params[p]->paramID, *this);
             return;
         }
+        dragging = true;
         startV = panel.position(p);
         panel.params[p]->beginChangeGesture();
         panel.touch(p);
+        panel.poll();
     }
     void mouseDrag(const juce::MouseEvent &e) override
     {
-        if (right)
+        if (right || !dragging)
             return;
         const float dy = startY - e.position.y;
         const float scale = e.mods.isShiftDown() ? 900.0f : track.getHeight() * MM;
         panel.touch(p);
         panel.params[p]->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, startV + dy / scale));
+        panel.poll();
     }
     void mouseUp(const juce::MouseEvent &) override
     {
-        if (!right)
-            panel.params[p]->endChangeGesture();
+        if (right || !dragging)
+            return;
+        dragging = false;
+        panel.params[p]->endChangeGesture();
+        panel.proc.captureUndoSnapshot();
+        panel.poll();
     }
     void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &w) override
     {
-        if (!panel.proc.extendedSettings.scrollWheelEnabled)
+        if (!panel.proc.extendedSettings.scrollWheelEnabled || dragging)
             return;
         const int d = (w.deltaY > 0.0f) - (w.deltaY < 0.0f);
         if (d == 0)
@@ -352,17 +383,27 @@ public:
         q->beginChangeGesture();
         q->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, panel.position(p) + (float)d * by));
         q->endChangeGesture();
+        panel.proc.captureUndoSnapshot();
         panel.touch(p);
+        panel.poll();
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
     {
         if (isMenuTrigger(e))
             return;
         auto *q = panel.params[p];
-        q->beginChangeGesture();
-        q->setValueNotifyingHost(q->getDefaultValue());
-        q->endChangeGesture();
+        if (dragging) {
+            dragging = false;
+            q->setValueNotifyingHost(q->getDefaultValue());
+            q->endChangeGesture();
+        } else {
+            q->beginChangeGesture();
+            q->setValueNotifyingHost(q->getDefaultValue());
+            q->endChangeGesture();
+        }
+        panel.proc.captureUndoSnapshot();
         panel.touch(p);
+        panel.poll();
     }
 
 private:
@@ -371,14 +412,15 @@ private:
     int p;
     float shown = -1.0f, startY = 0.0f, startV = 0.0f;
     bool right = false;
+    bool dragging = false;
 };
 
 // VALUE: an endless encoder. Dragged up or down (shift: finely) or turned it steps (onTurn); pushed it acts (onPush).
 class Encoder : public KnobBody
 {
 public:
-    Encoder(juce::Point<float> c, std::function<void(int)> turn, std::function<void()> push)
-        : KnobBody(c, KnobSize::small), onTurn(std::move(turn)), onPush(std::move(push)) {}
+    Encoder(Panel &pn, juce::Point<float> c, std::function<void(int)> turn, std::function<void()> push)
+        : KnobBody(c, KnobSize::small), panel(pn), onTurn(std::move(turn)), onPush(std::move(push)) {}
 
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -402,12 +444,15 @@ public:
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
+        if (!panel.proc.extendedSettings.scrollWheelEnabled)
+            return;
         const int d = (w.deltaY > 0.0f) - (w.deltaY < 0.0f);
         if (d != 0)
             onTurn(d);
     }
 
 private:
+    Panel &panel;
     std::function<void(int)> onTurn;
     std::function<void()> onPush;
     float startY = 0.0f;
@@ -524,6 +569,8 @@ public:
     void mouseDown(const juce::MouseEvent &) override { panel.menu(Panel::PRESETS, getScreenBounds()); }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
+        if (!panel.proc.extendedSettings.scrollWheelEnabled)
+            return;
         if (w.deltaY != 0.0f)
             panel.stepPreset(w.deltaY > 0.0f ? -1 : 1);
     }
@@ -617,7 +664,7 @@ public:
     }
     void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &w) override
     {
-        if (isPitch || std::abs(w.deltaY) < 1e-6f)
+        if (!panel.proc.extendedSettings.scrollWheelEnabled || isPitch || std::abs(w.deltaY) < 1e-6f)
             return;
         const float step = e.mods.isShiftDown() ? 0.01f : 0.05f;
         setWheel(juce::jlimit(0.0f, 1.0f, value + (w.deltaY > 0.0f ? step : -step)));
@@ -892,6 +939,7 @@ Panel::SpPanel(SpProcessor &p) : proc(p)
         params[i] = proc.param(i);
     params[VOLUME] = proc.apvts.getParameter("volume");
     shownSeq = proc.dumpSeq;
+    shownPatchSeq = proc.patchChangeRevision();
     for (auto &pg : pages) {
         pg.setBounds(0, 0, W, H);
         pg.setInterceptsMouseClicks(false, true);
@@ -946,7 +994,9 @@ Panel::~SpPanel()
 float Panel::position(int p) const
 {
     auto *q = params[p];
-    return q->convertTo0to1(proc.midiCc.valueFor(q->paramID));
+    if (p == VOLUME)
+        return q->convertTo0to1(proc.volumeValue());
+    return q->convertTo0to1((float)proc.value(p));
 }
 
 void Panel::touch(int p)
@@ -979,7 +1029,7 @@ juce::String Panel::lcdLine(int row) const
         return ((a + " ").paddedRight(' ', 16 - b.length()) + b).substring(0, 16);
     }
     if (row == 0)
-        return proc.getProgramName(proc.getCurrentProgram()).substring(0, 16);
+        return proc.activePatchDisplayName().substring(0, 16);
     // as on the unit: "A" at the end while the arp runs, "L" while it is latched
     const juce::String state = proc.edited() ? "PANEL ACTIVE" : "PRESET ACTIVE";
     if (proc.value(P_ARP_ON) == 0)
@@ -992,6 +1042,7 @@ void Panel::stepPreset(int d)
     const int n = proc.programCount();
     proc.setCurrentProgram(((proc.getCurrentProgram() + d) % n + n) % n);
     message({});
+    poll();
 }
 
 void Panel::showPage(int index)
@@ -1267,7 +1318,7 @@ void Panel::buildFront()
 
     for (int s = 0; s < 4; s++)
         add<Knob>(front, *this, SECTION_KNOBS[s], KnobSize::big, [this, s] { return selected[s]; })->setComponentID("section:" + juce::String(s));
-    add<Encoder>(front, juce::Point<float>(64.45f, 75.2f), [this](int d) { stepPreset(d); },
+    add<Encoder>(front, *this, juce::Point<float>(64.45f, 75.2f), [this](int d) { stepPreset(d); },
                  [this] { proc.setValue(P_ARP_ON, 1 - proc.value(P_ARP_ON)); });
     add<Knob>(front, *this, juce::Point<float>(34.95f, 104.8f), KnobSize::small, [] { return (int)P_FINE_TUNE; })
         ->setComponentID("knob:" + params[P_FINE_TUNE]->paramID);
@@ -1457,6 +1508,14 @@ void Panel::buildEdit()
 
 void Panel::timerCallback()
 {
+    proc.ensureTimerStarted();
+    proc.pumpMessageThreadSync();
+    const uint32_t pSeq = proc.patchChangeRevision();
+    if (pSeq != shownPatchSeq) {
+        shownPatchSeq = pSeq;
+        shownParam = -1;
+        msg.clear();
+    }
     if (proc.dumpSeq != shownSeq) {
         shownSeq = proc.dumpSeq;
         message(proc.dumpNews);
@@ -1531,9 +1590,9 @@ SpEditor::SpEditor(SpProcessor &p)
     const double fit = juce::jlimit(0.4, 2.0, juce::jmin((area.getWidth() - 40) / W, (area.getHeight() - 90 - chromeH) / H));
     setResizable(true, true);
     setResizeLimits((int)(W * 0.4), (int)(H * 0.4) + chromeH,
-                    (int)(W * juce::jmax(0.5, fit)), (int)(H * juce::jmax(0.5, fit)) + chromeH);
+                    (int)(W * 2.0), (int)(H * 2.0) + chromeH);
     const double remembered = winsize::last("OpenAM-SP", juce::jmin(fit, 0.75)), hostSaved = (double)proc.uiScale.load();
-    const double s = juce::jlimit(0.4, fit, proc.uiScaleSet ? hostSaved : remembered);
+    const double s = juce::jlimit(0.4, 2.0, proc.uiScaleSet ? hostSaved : remembered);
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s) + chromeH);
     proc.reopenPorts();
@@ -1593,56 +1652,69 @@ void SpEditor::toggleBrowser()
         settingsOverlay->setVisible(false);
     if (browserOverlay == nullptr) {
         suite::PatchBrowserComponent::Callbacks cb;
-        cb.onLoadPatch = [this](const suite::PatchRecord &r) { proc.loadPatchRecord(r); };
+        cb.onLoadPatch = [this](const suite::PatchRecord &r) {
+            if (proc.loadPatchRecord(r)) {
+                panel.message({});
+                panel.poll();
+                if (browserOverlay != nullptr)
+                    browserOverlay->setCurrentPatchUri(proc.currentPatchUri(), false);
+            }
+        };
         cb.onAutoAudition = [this] { proc.triggerAuditionChord(); };
         cb.onSavePatch = [this](const juce::String &name, const juce::String &) {
-            proc.writeProgram(name.isEmpty() ? proc.getProgramName(proc.getCurrentProgram()) : name, 0);
+            proc.writeProgram(name.isEmpty() ? proc.activePatchDisplayName() : name, 0);
             if (browserOverlay) browserOverlay->reload();
         };
         cb.onSavePatchAs = [this](const juce::String &name, const juce::String &) {
-            proc.writeProgram(name.isEmpty() ? proc.getProgramName(proc.getCurrentProgram()) : name, 0);
+            proc.writeProgram(name.isEmpty() ? proc.activePatchDisplayName() : name, 0);
             if (browserOverlay) browserOverlay->reload();
         };
-        cb.onRevertPatch = [this] { proc.revertCurrentPatch(); };
-        cb.onInitPatch = [this] { proc.loadInitPatch(); };
-        cb.onMutatePatch = [this](float amt) { proc.randomizeUnlocked(amt); };
+        cb.onRevertPatch = [this] { proc.revertCurrentPatch(); panel.message({}); panel.poll(); };
+        cb.onInitPatch = [this] { proc.loadInitPatch(); panel.message({}); panel.poll(); };
+        cb.onMutatePatch = [this](float amt) { proc.randomizeUnlocked(amt); panel.poll(); };
         cb.onCopyPatch = [this] { proc.copyPatchToClipboard(); };
-        cb.onPastePatch = [this] { proc.pastePatchFromClipboard(); };
+        cb.onPastePatch = [this] { proc.pastePatchFromClipboard(); panel.message({}); panel.poll(); };
         cb.onImportFiles = [this] {
             fileChooser = std::make_unique<juce::FileChooser>("Import Presets (.syx, .zip)",
                                                               SpProcessor::patchFolder(), "*.syx;*.SYX;*.zip");
+            juce::Component::SafePointer<SpEditor> safe(this);
             fileChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
                                          | juce::FileBrowserComponent::canSelectMultipleItems,
-                                     [this](const juce::FileChooser &fc) {
+                                     [safe](const juce::FileChooser &fc) {
+                                         if (safe == nullptr) return;
                                          const auto res = fc.getResults();
                                          if (res.isEmpty())
                                              return;
                                          pfio::importFiles(res, SpProcessor::patchFolder(), ".syx", true);
-                                         proc.rescan();
-                                         if (browserOverlay) browserOverlay->reload();
+                                         safe->proc.rescan();
+                                         if (safe->browserOverlay) safe->browserOverlay->reload();
                                      });
         };
         cb.onExportSyx = [this] {
             fileChooser = std::make_unique<juce::FileChooser>("Export Current Preset (.syx)",
                                                               SpProcessor::patchFolder().getChildFile(
-                                                                  juce::File::createLegalFileName(proc.getProgramName(proc.getCurrentProgram())) + ".syx"),
+                                                                  juce::File::createLegalFileName(proc.activePatchDisplayName()) + ".syx"),
                                                               "*.syx");
+            juce::Component::SafePointer<SpEditor> safe(this);
             fileChooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                                     [this](const juce::FileChooser &fc) {
+                                     [safe](const juce::FileChooser &fc) {
+                                         if (safe == nullptr) return;
                                          const auto f = fc.getResult();
                                          if (f != juce::File())
-                                             proc.exportCurrentPresetSyx(f);
+                                             safe->proc.exportCurrentPresetSyx(f);
                                      });
         };
         cb.onExportZip = [this] {
             fileChooser = std::make_unique<juce::FileChooser>("Export Patch Pack (.zip)",
                                                               SpProcessor::patchFolder().getSiblingFile("OpenAM-SP-Pack.zip"),
                                                               "*.zip");
+            juce::Component::SafePointer<SpEditor> safe(this);
             fileChooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                                     [this](const juce::FileChooser &fc) {
+                                     [safe](const juce::FileChooser &fc) {
+                                         if (safe == nullptr) return;
                                          const auto f = fc.getResult();
                                          if (f != juce::File())
-                                             proc.exportUserPatchesZip(f);
+                                             safe->proc.exportUserPatchesZip(f);
                                      });
         };
         cb.onCreateUserBank = [this](const juce::String &name) {
@@ -1771,6 +1843,20 @@ void SpEditor::updateHoverBarFromMouse()
     auto *under = juce::Desktop::getInstance().findComponentAt(screenPos);
     if (under != nullptr && (under == &panel || panel.isParentOf(under))) {
         const auto cid = under->getComponentID();
+        if (cid.startsWith("section:")) {
+            const int sec = cid.fromLastOccurrenceOf(":", false, false).getIntValue();
+            if (sec >= 0 && sec < 4) {
+                const int pIdx = panel.selected[sec];
+                if (pIdx >= 0 && pIdx <= SpPanel::VOLUME && panel.params[pIdx] != nullptr) {
+                    auto *rp = panel.params[pIdx];
+                    hoverBar.setInfo(rp->getName(40), rp->getCurrentValueAsText(),
+                                     proc.midiCc.assignment(rp->paramID), proc.midiCc.isLocked(rp->paramID),
+                                     proc.midiCc.learningParamId() == rp->paramID,
+                                     "Right-click or Alt-click for Lock / MIDI CC / Value");
+                    return;
+                }
+            }
+        }
         if (cid.contains(":")) {
             const auto pid = cid.fromLastOccurrenceOf(":", false, false);
             if (auto *rp = proc.apvts.getParameter(pid)) {
@@ -1796,7 +1882,11 @@ void SpEditor::updateHoverBarFromMouse()
 
 void SpEditor::timerCallback()
 {
-    toolbar.setPatchDisplay(proc.getProgramName(proc.getCurrentProgram()), proc.edited());
+    proc.ensureTimerStarted();
+    proc.pumpMessageThreadSync();
+    toolbar.setPatchDisplay(proc.activePatchDisplayName(), proc.edited());
+    if (browserOverlay != nullptr && browserOverlay->isVisible())
+        browserOverlay->setCurrentPatchUri(proc.currentPatchUri(), proc.edited());
     toolbar.setUndoState(proc.undoMgr.canUndo(), proc.undoMgr.canRedo());
     toolbar.setAbState(proc.abSlots.activeSlot());
     toolbar.setMasterState(proc.extendedSettings.rt.masterVolumeDb,
@@ -1811,6 +1901,11 @@ void SpEditor::timerCallback()
                             proc.voicesNow.load(std::memory_order_relaxed),
                             proc.cpuLoadNow.load(std::memory_order_relaxed) * 100.0f);
     updateHoverBarFromMouse();
+}
+
+void SpEditor::paint(juce::Graphics &g)
+{
+    g.fillAll(juce::Colour(0xff141416));
 }
 
 void SpEditor::resized()

@@ -75,6 +75,7 @@ private:
     std::vector<int> held;                           // PRESET's compare: the edit while the stored preset plays
     juce::StringArray inPorts, outPorts;             // the MIDI PORTS menu's devices
     int shownParam = -1, shownProgram = -1, shownSeq = 0;
+    uint32_t shownPatchSeq = 0;
     double shownAt = -10.0;
     juce::String msg;
 };
@@ -89,6 +90,7 @@ public:
 
     explicit SpEditor(SpProcessor &);
     ~SpEditor() override;
+    void paint(juce::Graphics &g) override;
     void resized() override;
     bool keyPressed(const juce::KeyPress &key) override;
     bool isInterestedInFileDrag(const juce::StringArray &files) override;
