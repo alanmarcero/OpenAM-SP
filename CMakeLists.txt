@@ -93,6 +93,7 @@ target_link_libraries(OpenAMSP
     PRIVATE
         OpenAMSPData
         juce::juce_audio_utils
+        $<$<PLATFORM_ID:Linux>:atomic>
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -112,7 +113,7 @@ if(OPENAMSP_SNAPSHOT)
     target_include_directories(OpenAmSpShot PRIVATE dsp src)
     target_compile_definitions(OpenAmSpShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
         JucePlugin_Build_Standalone=0 JUCE_MODAL_LOOPS_PERMITTED=1)
-    target_link_libraries(OpenAmSpShot PRIVATE OpenAMSPData juce::juce_audio_utils juce::juce_recommended_config_flags)
+    target_link_libraries(OpenAmSpShot PRIVATE OpenAMSPData juce::juce_audio_utils $<$<PLATFORM_ID:Linux>:atomic> juce::juce_recommended_config_flags)
 endif()
 
 include(CTest)
@@ -138,5 +139,6 @@ if(OPENAMSP_COMPARE)
     target_compile_definitions(OpenAmSpCompare PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
         JucePlugin_Build_Standalone=0 JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(OpenAmSpCompare PRIVATE OpenAMSPData juce::juce_audio_utils juce::juce_dsp
+        $<$<PLATFORM_ID:Linux>:atomic>
         juce::juce_recommended_config_flags)
 endif()
