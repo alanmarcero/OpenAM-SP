@@ -253,6 +253,8 @@ int Engine::param(int p) const { return P[p]; }
 void Engine::play(Voice &v, int note, int velocity, bool legato, int gateMode)
 {
     // GATE: LEG ON keeps the EGs through a legato note. LEG OFF restarts them at their level, EGR RESET at zero.
+    v.retiring = false;
+    v.join = 1.0f;
     const bool reset = gateMode == GT_EG_RESET;
     if (reset || !legato || gateMode == GT_LEGATO_OFF) {
         for (Env &e : v.env) {
@@ -340,19 +342,69 @@ void Engine::releaseGroup(uint32_t gid)
         if (v.groupId == gid) v.gate = false;
 }
 
+void Engine::setAnalogUnison(int model, float vintage, float body)
+{
+    unison = {model, std::clamp(vintage, 0.0f, 1.0f), std::clamp(body, 0.0f, 1.0f)};
+}
+
+void Engine::assignUnison(int count, const int *indices, int note, bool legato, int keep)
+{
+    const bool analog = unison.model && count >= 4;
+    const bool sameStack = analog && legato && !indices && voices[0].uniCount == count;
+    const bool second = P[P_OSC2_LEVEL] > P[P_OSC1_LEVEL];
+    const int quiet = std::min(P[P_OSC1_LEVEL], P[P_OSC2_LEVEL]);
+    const int loud = std::max(P[P_OSC1_LEVEL], P[P_OSC2_LEVEL]);
+    bool select = analog && !legato && !keep && !P[P_SYNC] && !P[P_GLIDE_ON] && quiet * 2 < loud;
+    int roles[MAX_VOICES];
+    float phases[MAX_VOICES];
+    for (int j = 0; j < count; ++j) {
+        const int idx = indices ? indices[j] : j;
+        Voice &v = voices[idx];
+        roles[j] = sameStack ? v.uniSlot : j;
+        v.uniCount = count;
+        const bool idle = v.env[1].stage == ST_IDLE;
+        if (j < keep || !idle || count <= 1) {
+            select = false;
+            continue;
+        }
+        v.body = {};
+        if (!analog) {
+            if (!legato || indices) {
+                v.ph1 = std::fmod(0.618034f * (float)j, 1.0f);
+                v.ph2 = std::fmod(0.381966f * (float)j, 1.0f);
+            }
+            continue;
+        }
+        const auto card = static_cast<uint32_t>(idx);
+        if (!v.oscStarted) {
+            v.ph1 = 0.5f + 0.5f * openam_unison::trim(card, 12);
+            v.ph2 = 0.5f + 0.5f * openam_unison::trim(card, 13);
+        }
+        const double seconds = static_cast<double>(v.idleSamples) / sampleRate;
+        const double p1 = v.ph1 + seconds * noteHz(v.oscStarted ? v.pitch1 : (float)note);
+        const double p2 = v.ph2 + seconds * noteHz(v.oscStarted ? v.pitch2 : (float)note);
+        v.ph1 = static_cast<float>(p1 - std::floor(p1));
+        v.ph2 = static_cast<float>(p2 - std::floor(p2));
+        v.idleSamples = 0;
+        phases[j] = second ? v.ph2 : v.ph1;
+    }
+    if (select) {
+        const int octave = second ? P_OSC2_OCT : P_OSC1_OCT;
+        const float hz = noteHz((float)(note + 12 * (P[octave] - OCT_8 + P[P_OCTAVE])));
+        openam_unison::chooseSlots(roles, phases, count, hz, unisonDetuneSmooth, unison, nextGroupId + 1);
+    }
+    for (int j = 0; j < count; ++j)
+        voices[indices ? indices[j] : j].uniSlot = roles[j];
+}
+
 void Engine::startMonoUnisonStack(int note, int velocity, bool legato, int gateMode)
 {
     const int u = P[P_UNISON_VOICES];
     const uint32_t gid = ++nextGroupId;
+    assignUnison(u, nullptr, note, legato);
     for (int s = 0; s < u; s++) {
         Voice &v = voices[s];
-        v.uniSlot = s;
-        v.uniCount = u;
         v.groupId = gid;
-        if (!legato && v.env[1].stage == ST_IDLE && u > 1) {
-            v.ph1 = std::fmod(0.618034f * (float)s, 1.0f);
-            v.ph2 = std::fmod(0.381966f * (float)s, 1.0f);
-        }
         play(v, note, velocity, legato, gateMode);
     }
     for (int s = u; s < MAX_VOICES; s++) voices[s].gate = false;
@@ -363,12 +415,14 @@ void Engine::resizeMonoUnison(int newU)
     if (nkeys == 0 || !voices[0].gate) return;
     const Voice &lead = voices[0];
     const int oldU = std::clamp(lead.uniCount, 1, MAX_VOICES);
+    const bool crossfade = unison.model && std::max(oldU, newU) >= 4;
+    assignUnison(newU, nullptr, lead.note, false, oldU);
     for (int s = 0; s < newU; s++) {
         Voice &v = voices[s];
-        v.uniSlot = s;
-        v.uniCount = newU;
         if (s < oldU) continue;
         const bool wasIdle = v.env[1].stage == ST_IDLE;
+        v.retiring = false;
+        v.join = crossfade && wasIdle ? 0.0f : 1.0f;
         v.note = lead.note;
         v.velocity = lead.velocity;
         v.gate = true;
@@ -384,15 +438,17 @@ void Engine::resizeMonoUnison(int newU)
         v.ampFrom = lead.ampFrom;
         v.ampTo = lead.ampTo;
         if (!wasIdle) continue;
-        v.ph1 = std::fmod(0.618034f * (float)s, 1.0f);
-        v.ph2 = std::fmod(0.381966f * (float)s, 1.0f);
         v.dcx = v.dcy = v.hpfIc1 = v.hpfIc2 = v.syncBlep = 0.0f;
         v.syncSkipBlep = false;
         for (int k = 0; k < 4; k++) v.y[k] = v.ty[k] = 0.0f;
         v.fbz = 0.0f;
         v.hb[0] = v.hb[1] = HalfBand();
     }
-    for (int s = newU; s < MAX_VOICES; s++) voices[s].gate = false;
+    for (int s = newU; s < MAX_VOICES; s++) {
+        if (crossfade && voices[s].gate)
+            voices[s].retiring = true;
+        voices[s].gate = false;
+    }
 }
 
 uint32_t Engine::startPolyUnisonNote(int note, int velocity, bool legato, int gateMode)
@@ -438,15 +494,10 @@ uint32_t Engine::startPolyUnisonNote(int note, int velocity, bool legato, int ga
     }
 
     const uint32_t gid = ++nextGroupId;
+    assignUnison(found, slots, note, legato);
     for (int s = 0; s < found; s++) {
         Voice &v = voices[slots[s]];
-        v.uniSlot = s;
-        v.uniCount = found;
         v.groupId = gid;
-        if (v.env[1].stage == ST_IDLE && found > 1) {
-            v.ph1 = std::fmod(0.618034f * (float)s, 1.0f);
-            v.ph2 = std::fmod(0.381966f * (float)s, 1.0f);
-        }
         play(v, note, velocity, legato || wasGated[s], gateMode);
     }
     return gid;
@@ -580,7 +631,8 @@ void Engine::release(int note)
             const uint32_t gid = ++nextGroupId;
             for (int s = 0; s < nmatch; s++) {
                 Voice &v = voices[matched[s]];
-                v.uniSlot = s;
+                if (!unison.model || nmatch < 4)
+                    v.uniSlot = s;
                 v.uniCount = nmatch;
                 v.groupId = gid;
                 play(v, replay, key->velocity, true, P[P_GATE]);
@@ -767,6 +819,7 @@ void Engine::panic()
 {
     allOff();
     nextGroupId = 0;
+    sumStage = {};
     // Each voice has its own seed and LFO phase, so the POLY voices do not move together.
     for (int i = 0; i < VOICE_POOL; i++) {
         voices[i] = Voice();
@@ -942,6 +995,7 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 const bool wasRunning = v.running;
                 v.running = v.gate || v.env[1].stage != ST_IDLE;
                 if (!v.running) {
+                    v.idleSamples += CHUNK;
                     if (v.env[0].stage != ST_IDLE) {
                         v.env[0].stage = ST_RELEASE;
                         stepRelease(v.env[0], P[P_EG_RELEASE] ? egSeconds(knob[P_FLT_R]) : 0.005f);
@@ -957,20 +1011,30 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     continue;
                 }
 
+                v.idleSamples = 0;
+                v.oscStarted = true;
+                const bool analog = unison.model && v.uniCount >= 4;
+                const float vintage = analog ? unison.vintage : 0.0f;
+                const auto trim = [vintage, idx](uint32_t lane) {
+                    if (vintage <= 0.0f)
+                        return 0.0f;
+                    return vintage * openam_unison::trim(static_cast<uint32_t>(idx), lane);
+                };
                 v.pitch += ((float)v.note - v.pitch) * glideCoef;
                 v.vel += ((float)v.velocity / 127.0f - v.vel) * velCoef;
                 for (int which = 0; which < 2; which++) {
                     Env &e = v.env[which];
                     const int attack = which ? P_VOL_A : P_FLT_A;
+                    const float timing = 1.0f + 0.035f * trim(5u + static_cast<uint32_t>(which));
                     const float sustainLevel = knob[attack + 2] / 4095.0f;
                     const float knobRelease = egSeconds(knob[attack + 3]);
                     // estimate: EGR RELEASE OFF releases in about 5 ms
-                    const float releaseSeconds = P[P_EG_RELEASE] ? knobRelease : 0.005f;
+                    const float releaseSeconds = P[P_EG_RELEASE] && !v.retiring ? knobRelease : 0.005f;
                     if (!v.gate && e.stage != ST_IDLE) e.stage = ST_RELEASE;
                     switch (e.stage) {
                     case ST_ATTACK:
                         // estimate: an RC charge toward 1.35 reaches 1 at about the knob's time
-                        e.level += (1.35f - e.level) * (1.0f - std::exp(-chunkSeconds / (0.72f * egSeconds(knob[attack]))));
+                        e.level += (1.35f - e.level) * (1.0f - std::exp(-chunkSeconds / (0.72f * timing * egSeconds(knob[attack]))));
                         if (e.level >= 1.0f) {
                             e.level = 1.0f;
                             e.stage = ST_DECAY;
@@ -978,14 +1042,14 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                         break;
                     case ST_DECAY:
                         e.level = sustainLevel +
-                                  (e.level - sustainLevel) * std::exp(-chunkSeconds / (0.25f * egSeconds(knob[attack + 1])));
+                                  (e.level - sustainLevel) * std::exp(-chunkSeconds / (0.25f * timing * egSeconds(knob[attack + 1])));
                         if (std::fabs(e.level - sustainLevel) < 0.002f) e.stage = ST_SUSTAIN;
                         break;
                     case ST_SUSTAIN:
                         e.level = sustainLevel;
                         break;
                     case ST_RELEASE:
-                        stepRelease(e, releaseSeconds);
+                        stepRelease(e, releaseSeconds * timing);
                         break;
                     default:
                         break;
@@ -996,7 +1060,8 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     d[1] += (d[0] - d[1]) * driftCoef;
                 }
 
-                const float uniDetune = unisonDetuneOffset(v.uniSlot, v.uniCount) * unisonDetuneSmooth * 0.01f;
+                const float position = analog ? unison.detune(v.uniSlot, v.uniCount) : unisonDetuneOffset(v.uniSlot, v.uniCount);
+                const float uniDetune = position * unisonDetuneSmooth * 0.01f;
                 const float mpePb = (mpeEnabled && v.mpeChannel >= 1 && v.mpeChannel <= 16)
                     ? mpeBend[v.mpeChannel] * (float)mpePbRange : 0.0f;
                 const float mpeSld = (mpeEnabled && v.mpeChannel >= 1 && v.mpeChannel <= 16)
@@ -1008,18 +1073,32 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 const float effDrift = DRIFT * vintageDriftScale;
                 v.pitch1 = key + 12.0f * (float)(P[P_OSC1_OCT] - OCT_8) + effDrift * v.drift[0][1];
                 v.pitch2 = key + 12.0f * (float)(P[P_OSC2_OCT] - OCT_8) + osc2Offset + effDrift * v.drift[1][1];
+                if (analog) {
+                    const float tracking = 0.002f * (v.pitch - 60.0f) / 12.0f * trim(2);
+                    v.pitch1 += tracking + 0.012f * trim(0);
+                    v.pitch2 += tracking + 0.012f * trim(1);
+                }
+                if (analog || std::fabs(v.body.gain) > 1e-5f) {
+                    const auto focus = openam_unison::Focus::forPair(v.pitch1, v.pitch2, knob[P_OSC1_LEVEL],
+                                                                     knob[P_OSC2_LEVEL], unison.body);
+                    const float strength = !analog || P[P_SYNC] ? 0.0f : focus.amount;
+                    v.body.tune(noteHz(focus.pitch - uniDetune) / sampleRate, v.uniSlot, v.uniCount, strength,
+                                wasRunning ? 1.0f / (0.004f * sampleRate) : 1.0f);
+                }
                 v.cutFrom = v.cutTo;
                 v.egFrom = v.egTo;
                 v.ampFrom = v.ampTo;
                 v.egTo = v.env[0].level;
                 v.cutTo = cutoff + kbTrack * (v.pitch + 12.0f * (float)P[P_OCTAVE] - 60.0f) + egOctaves * v.egTo +
-                          velOctaves * v.vel + exprPress * 2.5f + mpeSld * 3.0f;
+                          velOctaves * v.vel + exprPress * 2.5f + mpeSld * 3.0f + 0.022f * trim(3);
                 // estimate: VOLUME VELOCITY at 15 makes the gain follow the velocity fully
                 v.ampTo = v.env[1].level * (1.0f - (float)P[P_VOL_SENS] / 15.0f * (1.0f - v.vel));
 
-                const float rms = v.uniCount > 1 ? 1.0f / std::sqrt((float)v.uniCount) : 1.0f;
+                const float rms = v.uniCount > 1 ? (1.0f + 0.046f * trim(4)) / std::sqrt((float)v.uniCount) : 1.0f;
+                const float placement = analog ? openam_unison::pan(v.uniSlot, v.uniCount) : unisonPanPosition(v.uniSlot, v.uniCount);
+                const float width = analog ? spread + (1.0f - spread) * stereoVoiceSpread : spread;
                 const float basePan = v.uniCount > 1
-                    ? unisonPanPosition(v.uniSlot, v.uniCount) * spread
+                    ? placement * width
                     : (stereoVoiceSpread > 0.0f ? (((idx & 1) ? 1.0f : -1.0f) * (0.35f + 0.65f * (float)(idx % 4) / 3.0f) * stereoVoiceSpread) : 0.0f);
                 const float pan = std::clamp(basePan, -1.0f, 1.0f);
                 const float angle = 0.25f * PI * (1.0f + pan);
@@ -1028,8 +1107,9 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                 const float gR = usePan ? SQRT2 * std::sin(angle) * rms : 1.0f;
                 v.gainLFrom = wasRunning ? v.gainLTo : gL;
                 v.gainRFrom = wasRunning ? v.gainRTo : gR;
-                v.gainLTo = gL;
-                v.gainRTo = gR;
+                const float ramp = v.transition.advance(analog ? v.uniCount : 0, chunkSeconds, !wasRunning);
+                v.gainLTo = ramp < 1.0f ? v.gainLFrom + ramp * (gL - v.gainLFrom) : gL;
+                v.gainRTo = ramp < 1.0f ? v.gainRFrom + ramp * (gR - v.gainRFrom) : gR;
                 if (!wasRunning || !hpfActive) v.hpfIc1 = v.hpfIc2 = 0.0f;
             }
         }
@@ -1071,11 +1151,15 @@ void Engine::render(float *L, float *R, const float *ext, int n)
         const float driveComp = hasOverload ? std::pow(0.6f / tanhApprox(0.6f * driveGain), 1.4f) : 1.0f;
         const float dcCoef = std::exp(-TWO_PI * 3.5f / sampleRate);
         const int source = P[P_MOD_SRC];
+        bool analogBus = false;
         std::fill(L + done, L + done + len, 0.0f);
         std::fill(R + done, R + done + len, 0.0f);
         for (int idx = 0; idx < VOICE_POOL; idx++) {
             Voice &v = voices[idx];
             if (!v.running && idx > 0) continue;
+            const bool analog = unison.model && v.uniCount >= 4 && v.running;
+            analogBus |= analog;
+            const bool shapeBody = v.body.target != 0.0f || std::fabs(v.body.gain) > 1e-5f;
             for (int i = 0; i < len; i++) {
                 // The LFO runs in every voice, sounding or not.
                 v.lfoPhase += lfoStep;
@@ -1248,7 +1332,16 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     sig += (hp - sig) * hpfMix;
                 }
                 const float amp = v.ampFrom + (v.ampTo - v.ampFrom) * t;
-                const float out = tanhApprox(1.15f * sig * amp) / 1.15f * OUTPUT_GAIN;
+                float out = tanhApprox(1.15f * sig * amp) / 1.15f * OUTPUT_GAIN;
+                if (shapeBody) {
+                    // Keep the VCA's soft ceiling ahead of the spectral weighting.
+                    const float normalized = out / std::max(0.001f, amp);
+                    out += amp * (v.body.process(normalized) - normalized);
+                }
+                if (v.join < 1.0f) {
+                    v.join = std::min(1.0f, v.join + 1.0f / (0.0045f * sampleRate));
+                    out *= v.join * v.join * (3.0f - 2.0f * v.join);
+                }
                 const float gL = v.gainLFrom + (v.gainLTo - v.gainLFrom) * t;
                 const float gR = v.gainRFrom + (v.gainRTo - v.gainRFrom) * t;
                 L[done + i] += out * gL;
@@ -1271,6 +1364,9 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     }
             }
         }
+        if (analogBus || sumStage.drive > 0.0f)
+            for (int i = done; i < done + len; ++i)
+                sumStage.process(L[i], R[i], analogBus, sampleRate);
         if (!P[P_OUTPUT]) {
             std::fill(L + done, L + done + len, 0.0f);
             std::fill(R + done, R + done + len, 0.0f);
