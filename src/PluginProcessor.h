@@ -56,7 +56,13 @@ public:
     MidiCcMapping midiCc{apvts};
     juce::RangedAudioParameter *param(int p) const { return params[p]; }
     int value(int p) const;                          // a mapped CC's value, else the host's
+    float volumeValue() const noexcept;
     void setValue(int p, int v);                     // one gesture, from the editor
+    void ensureTimerStarted();
+    void pumpMessageThreadSync();
+    juce::String activePatchDisplayName() const;
+    uint32_t patchChangeRevision() const noexcept { return patchChangeSeq.load(std::memory_order_acquire); }
+    juce::String currentPatchUri() const;
     void panic() { panicNow.store(true); }
     void markSessionStateDirty() noexcept { lastSession.markDirty(); }
     suite::LastSessionState &lastSessionForTesting() noexcept { return lastSession; }
@@ -150,10 +156,15 @@ private:
     sp::Engine engine;
     juce::RangedAudioParameter *params[sp::NPARAM] = {};
     std::atomic<float> *raw[sp::NPARAM] = {};
+    const MidiCcMapping::Entry *ccEntries[sp::NPARAM] = {};
     juce::RangedAudioParameter *volumeParam = nullptr;
     std::atomic<float> *volumeRaw = nullptr;
+    const MidiCcMapping::Entry *ccVolumeEntry = nullptr;
     int sent[sp::NPARAM] = {};
     int program = 0;
+    juce::String activeDisplayNameOverride;
+    juce::String activePatchUriOverride;
+    std::atomic<uint32_t> patchChangeSeq{0};
     struct LinearGainRamp {
         float cur = -1.0f, target = 0.0f, step = 0.0f;
         int len = 240, left = 0;

@@ -490,6 +490,62 @@ int main(int argc, char **argv)
                 block({});
             check(kbPeak > 0.01f, "clicking the 37-key keyboard sounds audio through processBlock");
         }
+        // Verify real scaled SpEditor::getComponentAt() hit-testing on all 4 big FRONT knobs (center + outer ring),
+        // double-click reset with zero post-click drift, and patch-change LCD sync (MIDI PC + Init Patch).
+        {
+            ed->setVisible(true);
+            panel->showPage(SpPanel::FRONT);
+            auto findControl = [&](const juce::String &id) -> juce::Component * {
+                if (auto *direct = panel->findChildWithID(id))
+                    return direct;
+                for (auto *child : panel->getChildren())
+                    if (auto *nested = child->findChildWithID(id))
+                        return nested;
+                return nullptr;
+            };
+            const auto t = juce::Time::getCurrentTime();
+            int hitOk = 0;
+            for (int s = 0; s < 4; ++s) {
+                auto *k = findControl("section:" + juce::String(s));
+                if (k == nullptr) continue;
+                const auto centerInEd = ed->getLocalPoint(k, k->getLocalBounds().getCentre());
+                const auto ringInEd = ed->getLocalPoint(k, k->getLocalBounds().getCentre().translated(k->getWidth() / 3, 0));
+                if (ed->getComponentAt(centerInEd) == k && ed->getComponentAt(ringInEd) == k)
+                    ++hitOk;
+            }
+            check(hitOk == 4, "scaled SpEditor::getComponentAt() hits all 4 FRONT knobs on center and outer LED ring");
+
+            // Double-click followed by drag jitter must stay at default without drifting back
+            if (auto *k2 = findControl("section:2")) {
+                panel->selected[2] = P_CUTOFF;
+                proc.setValue(P_CUTOFF, 100);
+                const auto mid = k2->getLocalBounds().getCentre().toFloat();
+                k2->mouseDown(juce::MouseEvent(src, mid, left, 0.0f, 0, 0, 0, 0, k2, k2, t, mid, t, 2, false));
+                k2->mouseDoubleClick(juce::MouseEvent(src, mid, left, 0.0f, 0, 0, 0, 0, k2, k2, t, mid, t, 2, false));
+                k2->mouseDrag(juce::MouseEvent(src, mid.translated(0.0f, -40.0f), left, 0.0f, 0, 0, 0, 0, k2, k2, t, mid, t, 2, true));
+                k2->mouseUp(juce::MouseEvent(src, mid.translated(0.0f, -40.0f), left, 0.0f, 0, 0, 0, 0, k2, k2, t, mid, t, 2, false));
+                check(proc.value(P_CUTOFF) == PARAMS[P_CUTOFF].def,
+                      "knob double-click resets to default without post-click drag drift");
+            }
+
+            // MIDI Program Change + Init Patch must both update LCD row 0 and keep knobs responsive
+            juce::MidiBuffer pcMidi;
+            pcMidi.addEvent(juce::MidiMessage::programChange(1, 5), 0);
+            block(pcMidi);
+            proc.pumpMessageThreadSync();
+            panel->message({});
+            check(proc.getCurrentProgram() == 5 && panel->lcdLine(0) == proc.getProgramName(5).substring(0, 16),
+                  "MIDI Program Change updates processor program and LCD line 0");
+            const int cutBefore = proc.value(P_CUTOFF);
+            proc.setValue(P_CUTOFF, cutBefore > 2000 ? 500 : 3500);
+            block({});
+            check(proc.value(P_CUTOFF) != cutBefore, "knobs remain responsive immediately after MIDI Program Change");
+
+            proc.loadInitPatch();
+            panel->message({});
+            check(panel->lcdLine(0) == "Init Patch" && !proc.edited(),
+                  "Init Patch updates LCD line 0 and clears edited flag");
+        }
         for (int i = 0; i < params.size(); i++)
             params[i]->setValueNotifyingHost(saved[(size_t)i]);
         std::copy(savedSelection, savedSelection + 4, panel->selected);
