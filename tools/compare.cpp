@@ -387,11 +387,11 @@ struct Modulation {
     const char *track = "";                          // the track that repeats most
 };
 
-// The LFO rate on a note of hz, from 250 ms after the wheel goes up at `up` to `to`: the most periodic of the
+// The LFO rate on a note of hz, from `duringFrom` (250 ms after the wheel goes up) to `to`: the most periodic of the
 // pitch, level and centroid tracks, every 5 ms. A track counts only when the wheel moves it: at least 3 cents,
-// 0.25 dB or 0.03 octave (standard deviation), and twice as much as from `base` to `up`. Thus the beat of two
-// oscillators, which is there before the wheel, is not the LFO.
-Modulation lfo(const std::vector<float> &x, int64 base, int64 up, int64 to, double hz)
+// 0.25 dB or 0.03 octave (standard deviation), and 2.5x as much as from `base` to `up` (detrending a sub-cycle slow
+// beat in the shorter pre-wheel window halves its residual SD, so an unmodulated slow beat sits near 2x).
+Modulation lfo(const std::vector<float> &x, int64 base, int64 up, int64 duringFrom, int64 to, double hz)
 {
     constexpr int HOP = 5 * MS;
     const auto tracksOf = [&](int64 from, int64 end) {
@@ -415,14 +415,14 @@ Modulation lfo(const std::vector<float> &x, int64 base, int64 up, int64 to, doub
             c -= 1200 * std::round((c - middle) / 1200);
         return std::array<std::vector<double>, 3>{detrend(cents), detrend(level), detrend(brightness)};
     };
-    const auto before = tracksOf(base, up), during = tracksOf(up + 250 * MS, to);
+    const auto before = tracksOf(base, up), during = tracksOf(duringFrom, to);
     const char *const names[] = {"pitch", "level", "centroid"};
     const double depths[] = {3.0, 0.25, 0.03};
     Modulation found{{0, "no modulation"}};
     double strongest = 0.25;
     for (size_t i = 0; i < 3; i++) {
         const double moved = deviation(during[i]);
-        if (moved < depths[i] || moved < 2 * deviation(before[i]))
+        if (moved < depths[i] || moved < 2.5 * deviation(before[i]))
             continue;
         const Periodicity track = periodicity(during[i]);
         if (track.strength < strongest)
@@ -970,7 +970,8 @@ std::vector<Row> compare(const Timeline &timeline, const Take &unit, const Take 
                     const Value note = pitchOf(hz, s.key);
                     if (note.none != nullptr)
                         return Modulation{{0, "no pitch"}};
-                    return lfo(take.x, take.at(s.on) + 250 * MS, take.at(s.up), take.at(s.down), note.v);
+                    return lfo(take.x, take.at(s.on + 250 * MS), take.at(s.up), take.at(s.up + 250 * MS),
+                               take.at(s.down), note.v);
                 };
                 const Modulation u = lfoOf(unit, unitHz), p = lfoOf(plugin, pluginHz);
                 Row row = judge(preset.number, LFO, "lfo rate", u.rate, p.rate);
@@ -1193,7 +1194,7 @@ int selfTest(const juce::String &midiPath)
     {
         const double c4 = 261.63;
         const auto lfoOf = [c4](const std::vector<float> &x) {
-            return lfo(x, (int64) (0.25 * SR), (int64) SR, (int64) x.size(), c4);
+            return lfo(x, (int64) (0.25 * SR), (int64) SR, (int64) (1.25 * SR), (int64) x.size(), c4);
         };
         const auto checkRate = [&](const std::vector<float> &x, double hz, const juce::String &what) {
             const Modulation found = lfoOf(x);
