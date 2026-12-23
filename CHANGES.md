@@ -4,6 +4,10 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.3
+- Default Unison Model to `Analog (60% detune)`, add front-panel `UNISON ANALOG` button/readout with Body/Vintage presets, and remove manufacturer brand names across UI and docs.
+- Lower envelope release floor to `-96.5 dB` for smooth asymptotic fade-out to silence.
+
 ## 0.3.2
 - Remove bank filename and numeric slot prefixes from factory and multi-preset `.syx` patch names so presets start directly with their category tag (`BA`, `LD`, `PD`, `PLK`, etc.).
 - Recognize `PLK ` patch prefixes under the `Pluck` standard category in the patch browser.
