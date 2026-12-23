@@ -36,7 +36,7 @@ juce::String presetName(const sp_preset_t &p)
     return juce::String(name).trim();
 }
 
-// One preset takes the file's name; more take "<file> 07 NAME".
+// Multi-preset bank dumps use each preset's stored name; single-preset files strip any leading bank/slot opener.
 void addFile(const juce::File &file, std::vector<SpProcessor::Entry> &list)
 {
     juce::MemoryBlock mb;
@@ -65,11 +65,17 @@ void addFile(const juce::File &file, std::vector<SpProcessor::Entry> &list)
             found.push_back(e);
         }
     }
-    const auto stem = file.getFileNameWithoutExtension();
+    const auto stem = file.getFileNameWithoutExtension().trim();
     for (size_t i = 0; i < found.size(); i++) {
-        found[i].name = stem;
-        if (found.size() > 1)
-            found[i].name << juce::String::formatted(" %02d ", (int)i) << presetName(found[i].prog.raw);
+        const auto inner = presetName(found[i].prog.raw);
+        if (found.size() > 1) {
+            const auto fallback = juce::String::formatted("Preset %02d", (int)i);
+            found[i].name = inner.isNotEmpty() ? inner : fallback;
+            list.push_back(found[i]);
+            continue;
+        }
+        const bool stemHasOpener = inner.isNotEmpty() && stem.endsWithIgnoreCase(inner);
+        found[i].name = stemHasOpener ? inner : stem;
         list.push_back(found[i]);
     }
 }
@@ -289,7 +295,9 @@ void SpProcessor::loadPrograms()
     std::vector<Entry> list;
     const sp_dump_t &f = factoryDump();
     for (int i = 0; i < SP_BANK_PRESETS; i++) {
-        Entry e{juce::String::formatted("%02d ", i) + presetName(f.preset[i]), {f.preset[i]}, {}, 0, {}};
+        const auto inner = presetName(f.preset[i]);
+        const auto fallback = juce::String::formatted("Preset %02d", i);
+        Entry e{inner.isNotEmpty() ? inner : fallback, {f.preset[i]}, {}, 0, {}};
         sp_unit_id(&f, &e.model, e.version);
         list.push_back(e);
     }
@@ -1085,6 +1093,9 @@ void SpProcessor::setStateInformation(const void *data, int sizeInBytes)
             // The preset adds the name and the bits that no parameter holds.
             Program p;
             std::memcpy(p.raw.b, mb.getData(), SP_PRESET_SIZE);
+            const auto inner = presetName(p.raw);
+            if (inner.isNotEmpty() && activeDisplayNameOverride.endsWithIgnoreCase(inner))
+                activeDisplayNameOverride = inner;
             for (int i = 0; i < NPATCH; i++)
                 setProgramValue(p, i, value(i));
             applyProgram(p, false);

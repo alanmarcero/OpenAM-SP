@@ -4,6 +4,10 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.2
+- Remove bank filename and numeric slot prefixes from factory and multi-preset `.syx` patch names so presets start directly with their category tag (`BA`, `LD`, `PD`, `PLK`, etc.).
+- Recognize `PLK ` patch prefixes under the `Pluck` standard category in the patch browser.
+
 ## 0.3.0
 - Commercial suite upgrade: lock-free RT safety, MIDI/mono fixes, MPE, suite UI, and CLAP format.
 - Package CLAP in CI and macOS .pkg, preserve locked master section on state restore, use keyboardState.reset() on panic, and fix WAV overwrite and Linux config path.

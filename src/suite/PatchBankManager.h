@@ -73,7 +73,8 @@ inline juce::String mapNativeCategoryToStandard(const juce::String &nativeCat, c
             || lc.contains("ep") || lc.startsWith("ky ") || lc.startsWith("or ") || lc.startsWith("pi "))
             return "Keys";
         if (lc.contains("pluck") || lc.contains("guitar") || lc.contains("harp") || lc.contains("bell")
-            || lc.contains("mallet") || lc.startsWith("pl ") || lc.startsWith("gt ") || lc.startsWith("bl "))
+            || lc.contains("mallet") || lc.startsWith("pl ") || lc.startsWith("plk ") || lc.startsWith("gt ")
+            || lc.startsWith("bl "))
             return "Pluck";
         if (lc.contains("brass") || lc.contains("horn") || lc.contains("wood") || lc.contains("reed")
             || lc.contains("wind") || lc.startsWith("br "))
