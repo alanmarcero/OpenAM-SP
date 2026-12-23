@@ -1273,7 +1273,7 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     // The mixer limits softly and a little asymmetrically. OVERLOAD drives the limiter harder.
                     const float limited = (tanhApprox((mixed - v.coupling) * 0.5f * preGain + 0.07f) - 0.0698986f) * 2.0f;
 
-                    // Zero-delay-feedback (TPT trapezoidal) nonlinear 4-pole Moog ladder via 2-pass pivotal chord gains.
+                    // Zero-delay-feedback (TPT trapezoidal) nonlinear 4-pole 24 dB ladder via 2-pass pivotal chord gains.
                     const float inDrive = limited * inScale + 2e-6f * randomBipolar(v.seed);
                     float p0 = v.ty[0], p1 = v.ty[1], p2 = v.ty[2], p3 = v.ty[3];
                     float y0 = 0.0f, y1 = 0.0f, y2 = 0.0f, y3 = 0.0f;

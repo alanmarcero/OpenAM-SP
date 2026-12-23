@@ -21,7 +21,7 @@ constexpr float CAP = 10.5f, ROW1 = 78.85f, ROW2 = 104.75f, BASE1 = 89.6f, BASE2
 // An EDIT cell from its row's top: the label's baseline, the knob's centre, the readout's top
 constexpr float CELL_LABEL = 1.95f, LABEL_AT = 3.6f, KNOB_AT = 11.2f, READ_AT = 18.0f, READ_H = 3.8f, CELL_CAP = 8.0f;
 inline bool isMenuTrigger(const juce::MouseEvent &e) { return e.mods.isPopupMenu() || e.mods.isAltDown(); }
-constexpr int PANIC_CELL = -1, ACTIVITY_CELL = -2;
+constexpr int PANIC_CELL = -1, ACTIVITY_CELL = -2, UNISON_ANALOG_CELL = -3;
 const juce::Rectangle<float> LCD_BEZEL{33.05f, 27.8f, 64.15f, 17.5f}, LCD_OPENING{34.6f, 29.15f, 61.0f, 14.5f};
 const juce::Point<float> LCD_TEXT{66.28f, 36.8f};
 
@@ -114,7 +114,7 @@ struct Cell {
     const char *label;
 };
 constexpr float TA0 = 16.18f, TA1 = 40.69f, TB0 = 71.96f, TB1 = 97.73f;
-constexpr float READ_W = 15.8f, HPF_X = 324.7f;
+constexpr float READ_W = 15.6f, HPF_X = 324.7f;
 const juce::Rectangle<float> HPF_TRACK{HPF_X - 4.8f, 24.4f, 9.6f, 29.6f};
 const Cell CELLS[] = {
     {P_MOD_RATE, 123.9f, TA0, "LFO RATE"}, {P_MOD_AMOUNT, 143.5f, TA0, "AMOUNT"},
@@ -128,23 +128,23 @@ const Cell CELLS[] = {
     {P_VOL_A, 346.75f, TA0, "VOL ATTACK"}, {P_VOL_D, 366.35f, TA0, "VOL DECAY"}, {P_VOL_S, 385.95f, TA0, "VOL SUSTAIN"},
     {P_VOL_R, 405.55f, TA0, "VOL RELEASE"}, {P_FLT_A, 346.75f, TA1, "FLT ATTACK"}, {P_FLT_D, 366.35f, TA1, "FLT DECAY"},
     {P_FLT_S, 385.95f, TA1, "FLT SUSTAIN"}, {P_FLT_R, 405.55f, TA1, "FLT RELEASE"},
-    {P_POLES, 27.725f, TB0, "POLES"}, {P_EG_RELEASE, 47.075f, TB0, "EG RELEASE"}, {P_GATE, 66.425f, TB0, "GATE"},
-    {P_GLIDE_LEGATO, 85.775f, TB0, "GLIDE MODE"}, {P_LFO_KB_TRIG, 105.125f, TB0, "LFO KB TRIG"},
-    {P_FLT_SENS, 124.475f, TB0, "FILT VEL"}, {P_VOL_SENS, 143.825f, TB0, "VOL VEL"},
-    {P_MOD_SRC5, 27.725f, TB1, "MOD SRC 5"}, {P_MOD_SRC6, 47.075f, TB1, "MOD SRC 6"}, {P_MOD_DST2, 66.425f, TB1, "MOD DEST 2"},
-    {P_PB_UP, 85.775f, TB1, "BEND UP"}, {P_PB_DOWN, 105.125f, TB1, "BEND DOWN"}, {P_KB_PRIORITY, 124.475f, TB1, "KB PRIORITY"},
-    {P_SCALE, 143.825f, TB1, "SCALE"},
-    {P_ARP_ON, 166.475f, TB0, "ARP"}, {P_ARP_LATCH, 185.825f, TB0, "LATCH"}, {P_ARP_CLOCK, 205.175f, TB0, "CLOCK"},
-    {P_ARP_DIV, 224.525f, TB0, "DIVISION"}, {P_ARP_GATE, 166.475f, TB1, "GATE"}, {P_ARP_OCTAVES, 185.825f, TB1, "OCTAVES"},
-    {P_ARP_PATTERN, 205.175f, TB1, "PATTERN"}, {P_ARP_MODE, 224.525f, TB1, "MODE"},
-    {P_UNISON, 247.175f, TB0, "MODE"}, {P_UNISON_VOICES, 266.525f, TB0, "VOICES"},
-    {P_UNISON_DETUNE, 247.175f, TB1, "DETUNE"}, {P_UNISON_SPREAD, 266.525f, TB1, "SPREAD"},
-    {P_TEMPO, 289.175f, TB0, "TEMPO"}, {P_ARP_CLOCK_G, 308.525f, TB0, "ARP CLOCK"}, {P_ARP_DIV_G, 327.875f, TB0, "ARP DIV"},
-    {P_ARP_GATE_G, 347.225f, TB0, "ARP GATE"}, {P_LFO_SYNC, 366.575f, TB0, "LFO SYNC"},
-    {P_PRIORITY_G, 385.925f, TB0, "KB PRIORITY"}, {P_PRESET_MWHL, 405.275f, TB0, "MOD WHEEL"},
-    {P_OCTAVE, 289.175f, TB1, "OCTAVE"}, {P_FINE_TUNE, 308.525f, TB1, "FINE TUNE"}, {P_OUTPUT, 327.875f, TB1, "OUTPUT"},
-    {Panel::VOLUME, 347.225f, TB1, "VOLUME"}, {P_VOICES, 366.575f, TB1, "VOICES"}, {P_QUALITY, 385.925f, TB1, "QUALITY"},
-    {PANIC_CELL, 405.275f, TB1, "PANIC"},
+    {P_POLES, 27.2825f, TB0, "POLES"}, {P_EG_RELEASE, 45.7025f, TB0, "EG RELEASE"}, {P_GATE, 64.1225f, TB0, "GATE"},
+    {P_GLIDE_LEGATO, 82.5425f, TB0, "GLIDE MODE"}, {P_LFO_KB_TRIG, 100.9625f, TB0, "LFO KB TRIG"},
+    {P_FLT_SENS, 119.3825f, TB0, "FILT VEL"}, {P_VOL_SENS, 137.8025f, TB0, "VOL VEL"},
+    {P_MOD_SRC5, 27.2825f, TB1, "MOD SRC 5"}, {P_MOD_SRC6, 45.7025f, TB1, "MOD SRC 6"}, {P_MOD_DST2, 64.1225f, TB1, "MOD DEST 2"},
+    {P_PB_UP, 82.5425f, TB1, "BEND UP"}, {P_PB_DOWN, 100.9625f, TB1, "BEND DOWN"}, {P_KB_PRIORITY, 119.3825f, TB1, "KB PRIORITY"},
+    {P_SCALE, 137.8025f, TB1, "SCALE"},
+    {P_ARP_ON, 159.5675f, TB0, "ARP"}, {P_ARP_LATCH, 177.9875f, TB0, "LATCH"}, {P_ARP_CLOCK, 196.4075f, TB0, "CLOCK"},
+    {P_ARP_DIV, 214.8275f, TB0, "DIVISION"}, {P_ARP_GATE, 159.5675f, TB1, "GATE"}, {P_ARP_OCTAVES, 177.9875f, TB1, "OCTAVES"},
+    {P_ARP_PATTERN, 196.4075f, TB1, "PATTERN"}, {P_ARP_MODE, 214.8275f, TB1, "MODE"},
+    {P_UNISON, 236.5925f, TB0, "MODE"}, {UNISON_ANALOG_CELL, 255.0125f, TB0, "ANALOG"}, {P_UNISON_VOICES, 273.4325f, TB0, "VOICES"},
+    {P_UNISON_DETUNE, 245.8025f, TB1, "DETUNE"}, {P_UNISON_SPREAD, 264.2225f, TB1, "SPREAD"},
+    {P_TEMPO, 295.1975f, TB0, "TEMPO"}, {P_ARP_CLOCK_G, 313.6175f, TB0, "ARP CLOCK"}, {P_ARP_DIV_G, 332.0375f, TB0, "ARP DIV"},
+    {P_ARP_GATE_G, 350.4575f, TB0, "ARP GATE"}, {P_LFO_SYNC, 368.8775f, TB0, "LFO SYNC"},
+    {P_PRIORITY_G, 387.2975f, TB0, "KB PRIORITY"}, {P_PRESET_MWHL, 405.7175f, TB0, "MOD WHEEL"},
+    {P_OCTAVE, 295.1975f, TB1, "OCTAVE"}, {P_FINE_TUNE, 313.6175f, TB1, "FINE TUNE"}, {P_OUTPUT, 332.0375f, TB1, "OUTPUT"},
+    {Panel::VOLUME, 350.4575f, TB1, "VOLUME"}, {P_VOICES, 368.8775f, TB1, "VOICES"}, {P_QUALITY, 387.2975f, TB1, "QUALITY"},
+    {PANIC_CELL, 405.7175f, TB1, "PANIC"},
 };
 
 // A band's dark cuts at the section borders
@@ -468,6 +468,7 @@ public:
     Key(Panel &pn, juce::Rectangle<float> capMm, std::function<void()> press, std::function<Light()> lightOf)
         : Part(capMm.expanded(2.6f), capMm.expanded(0.9f)), onPress(std::move(press)), cap(capMm), light(std::move(lightOf)), panel(pn) {}
     std::function<void()> onPress;
+    std::function<void(const juce::MouseEvent &)> onMenu;
     const juce::Rectangle<float> cap;
     Legend legend;
     juce::String ccId;                               // the parameter that a right click maps a CC to (none: no menu)
@@ -494,6 +495,10 @@ public:
     void mouseDown(const juce::MouseEvent &e) override
     {
         if (isMenuTrigger(e)) {
+            if (onMenu) {
+                onMenu(e);
+                return;
+            }
             if (ccId.isNotEmpty())
                 panel.proc.midiCc.showMenu(ccId, *this);
             return;
@@ -585,9 +590,19 @@ class Readout : public Part, public Panel::Live
 {
 public:
     Readout(Panel &pn, juce::Rectangle<float> r, int param) : Part(r, {}), panel(pn), window(r), p(param) {}
+    Readout(Panel &pn, juce::Rectangle<float> r, std::function<juce::String()> textOf)
+        : Part(r, {}), panel(pn), window(r), customText(std::move(textOf)) {}
     void paintMm(juce::Graphics &g) override { drawReadout(g, window, text); }
     void poll() override
     {
+        if (customText) {
+            const juce::String next = customText();
+            if (next != text) {
+                text = next;
+                repaint();
+            }
+            return;
+        }
         const float v = panel.position(p);
         if (std::abs(v - shown) < 1e-6f)
             return;
@@ -603,7 +618,8 @@ public:
 private:
     Panel &panel;
     juce::Rectangle<float> window;
-    int p;
+    int p = 0;
+    std::function<juce::String()> customText;
     float shown = -1.0f;
     juce::String text;
 };
@@ -704,13 +720,13 @@ private:
     float value = 0.0f, startY = 0.0f, startV = 0.0f;
 };
 
-// 37-key Moog Little Phatty keyboard (C2..C5, MIDI 36..72: 22 white, 15 black).
-class MoogKeyboard : public juce::Component, private juce::MidiKeyboardStateListener, private juce::AsyncUpdater
+// 37-key Little Phatty keyboard (C2..C5, MIDI 36..72: 22 white, 15 black).
+class PhattyKeyboard : public juce::Component, private juce::MidiKeyboardStateListener, private juce::AsyncUpdater
 {
 public:
     static constexpr int LOW_NOTE = 36, HIGH_NOTE = 72, NUM_WHITE = 22;
 
-    MoogKeyboard(juce::MidiKeyboardState &ks, juce::Rectangle<float> wellMm) : state(ks)
+    PhattyKeyboard(juce::MidiKeyboardState &ks, juce::Rectangle<float> wellMm) : state(ks)
     {
         setBounds(juce::Rectangle<float>((wellMm.getX() + EAR) * MM, wellMm.getY() * MM, wellMm.getWidth() * MM, wellMm.getHeight() * MM)
                       .getSmallestIntegerContainer());
@@ -718,7 +734,7 @@ public:
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
         setOpaque(true);
     }
-    ~MoogKeyboard() override
+    ~PhattyKeyboard() override
     {
         cancelPendingUpdate();
         if (mouseNote >= 0) {
@@ -737,7 +753,7 @@ public:
         for (int n = LOW_NOTE; n <= HIGH_NOTE; n++)
             down[(size_t)n] = state.isNoteOnForChannels(0xffff, n);
 
-        // Pass 1: Warm ivory Moog synth-action white keys
+        // Pass 1: Warm ivory synth-action white keys
         for (int n = LOW_NOTE; n <= HIGH_NOTE; n++) {
             if (isBlack(n))
                 continue;
@@ -978,7 +994,7 @@ Panel::SpPanel(SpProcessor &p) : proc(p)
     ports->legend = {"MIDI\nPORTS", 446.5f, BASE1};
     add<Wheel>(*this, *this, PITCH_SLOT, true)->setComponentID("wheel:pitch");
     add<Wheel>(*this, *this, MOD_SLOT, false)->setComponentID("wheel:mod");
-    add<MoogKeyboard>(*this, proc.keyboardState, KB_WELL)->setComponentID("keyboard:moog");
+    add<PhattyKeyboard>(*this, proc.keyboardState, KB_WELL)->setComponentID("keyboard:phatty");
     showPage(FRONT);
     poll();                                          // the first paint shows the values
     startTimerHz(30);
@@ -1447,12 +1463,12 @@ void Panel::buildEdit()
         band.addRoundedRectangle(16.2f, 65.2f, 400.6f, 6.13f, 2.35f, 2.35f, true, true, false, false);
         g.setColour(col::print);
         g.fillPath(band);
-        drawCuts(g, {155.15f, 235.85f, 277.85f}, 65.2f);
-        const std::pair<const char *, float> lower[] = {{"ADVANCED PRESET", 85.775f}, {"ARPEGGIATOR", 195.5f},
-                                                        {"UNISON", 256.85f}, {"MASTER", 347.225f}};
+        drawCuts(g, {148.685f, 225.71f, 284.315f}, 65.2f);
+        const std::pair<const char *, float> lower[] = {{"ADVANCED PRESET", 82.5425f}, {"ARPEGGIATOR", 187.1975f},
+                                                        {"UNISON", 255.0125f}, {"MASTER", 350.4575f}};
         for (const auto &[t, x] : lower)
             drawText(g, t, {x, 69.9f}, Face::title, TITLE, col::darkInk);
-        for (const auto &[x0, x1] : {std::pair{16.4f, 155.15f}, {155.15f, 235.85f}, {235.85f, 277.85f}, {277.85f, 416.6f}})
+        for (const auto &[x0, x1] : {std::pair{16.4f, 148.685f}, {148.685f, 225.71f}, {225.71f, 284.315f}, {284.315f, 416.6f}})
             drawFrame(g, x0, x1, 71.33f, FRAME_BOTTOM, 2.3f);
 
         drawText(g, "HPF", {HPF_X, TA0 + LABEL_AT}, Face::label, CELL_LABEL, col::ink);
@@ -1460,13 +1476,13 @@ void Panel::buildEdit()
 
         for (const auto &c : CELLS) {
             const juce::Point<float> at(c.x, c.top + KNOB_AT);
-            drawText(g, c.label, {c.x, c.top + LABEL_AT}, Face::label, CELL_LABEL, col::ink, 0, 17.4f);
+            drawText(g, c.label, {c.x, c.top + LABEL_AT}, Face::label, CELL_LABEL, col::ink, 0, 17.0f);
             if (c.param == ACTIVITY_CELL) {
                 for (const auto &[t, dx] : {std::pair{"LFO", -5.5f}, {"FILT", 0.0f}, {"VOL", 5.5f}})
                     drawText(g, t, {c.x + dx, at.y + 4.3f}, Face::option, OPTION, col::ink);
                 continue;
             }
-            if (c.param == PANIC_CELL || params[c.param]->getNumSteps() == 2)
+            if (c.param == PANIC_CELL || c.param == UNISON_ANALOG_CELL || params[c.param]->getNumSteps() == 2)
                 continue;                            // a key: its recess comes with it
             const int steps = params[c.param]->getNumSteps();
             drawTicks(g, at, 5.75f, 6.6f, steps <= 12 ? steps : 11, -150.0f, 150.0f, 0.3f, false);
@@ -1488,6 +1504,78 @@ void Panel::buildEdit()
         }
         if (p == PANIC_CELL) {
             add<Key>(edit, *this, cap, [this] { proc.panic(); }, nullptr);
+            continue;
+        }
+        if (p == UNISON_ANALOG_CELL) {
+            add<Readout>(edit, *this, juce::Rectangle<float>(c.x - READ_W * 0.5f, c.top + READ_AT, READ_W, READ_H), [this] {
+                const int m = proc.extendedSettings.rt.unisonModel;
+                return juce::String(m == 1 ? "60%" : (m == 2 ? "FULL" : "CLASSIC"));
+            });
+            auto *ak = add<Key>(
+                edit, *this, cap,
+                [this] {
+                    auto s = proc.extendedSettings;
+                    s.rt.unisonModel = (s.rt.unisonModel == 1) ? 2 : ((s.rt.unisonModel == 2) ? 0 : 1);
+                    proc.applyExtendedSettings(s);
+                    message(s.rt.unisonModel == 1 ? "UNISON MODEL\nANALOG (60%)"
+                          : s.rt.unisonModel == 2 ? "UNISON MODEL\nANALOG FULL"
+                                                  : "UNISON MODEL\nCLASSIC");
+                    poll();
+                },
+                [this] {
+                    const int m = proc.extendedSettings.rt.unisonModel;
+                    return m == 1 ? Light::amber : (m == 2 ? Light::red : Light::off);
+                });
+            ak->setComponentID("unison_analog");
+            ak->setTitle("Analog Unison");
+            ak->setDescription("Left-click: cycle Analog 60% / Full / Classic. Right-click: Body & Vintage");
+            ak->onMenu = [this](const juce::MouseEvent &e) {
+                const auto ext = proc.extendedSettings;
+                juce::PopupMenu m;
+                m.setLookAndFeel(&look);
+                m.addSectionHeader("Analog Unison Model");
+                m.addItem(1, "Analog (60% detune - Default)", true, ext.rt.unisonModel == 1);
+                m.addItem(2, "Analog (100% full detune)", true, ext.rt.unisonModel == 2);
+                m.addItem(3, "Classic (digital)", true, ext.rt.unisonModel == 0);
+                m.addSeparator();
+                m.addSectionHeader("Fundamental Body Anchor");
+                m.addItem(10, "100% (Full bass lock)", true, ext.rt.unisonBody >= 0.90f);
+                m.addItem(11, "75%", true, ext.rt.unisonBody >= 0.65f && ext.rt.unisonBody < 0.90f);
+                m.addItem(12, "50%", true, ext.rt.unisonBody >= 0.40f && ext.rt.unisonBody < 0.65f);
+                m.addItem(13, "25%", true, ext.rt.unisonBody > 0.05f && ext.rt.unisonBody < 0.40f);
+                m.addItem(14, "0% (Off)", true, ext.rt.unisonBody <= 0.05f);
+                m.addSeparator();
+                m.addSectionHeader("Analog Card Trim & Drift");
+                m.addItem(20, "100% (Calibrated vintage)", true, ext.rt.unisonVintage >= 0.75f);
+                m.addItem(21, "50%", true, ext.rt.unisonVintage > 0.15f && ext.rt.unisonVintage < 0.75f);
+                m.addItem(22, "0% (Clean)", true, ext.rt.unisonVintage <= 0.15f);
+                const auto sp = e.getScreenPosition();
+                juce::Component::SafePointer<Panel> self(this);
+                m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({sp.x, sp.y, 1, 1}), [self](int choice) {
+                    if (self == nullptr || choice == 0)
+                        return;
+                    auto cur = self->proc.extendedSettings;
+                    switch (choice) {
+                    case 1: cur.rt.unisonModel = 1; break;
+                    case 2: cur.rt.unisonModel = 2; break;
+                    case 3: cur.rt.unisonModel = 0; break;
+                    case 10: cur.rt.unisonBody = 1.0f; break;
+                    case 11: cur.rt.unisonBody = 0.75f; break;
+                    case 12: cur.rt.unisonBody = 0.50f; break;
+                    case 13: cur.rt.unisonBody = 0.25f; break;
+                    case 14: cur.rt.unisonBody = 0.0f; break;
+                    case 20: cur.rt.unisonVintage = 1.0f; break;
+                    case 21: cur.rt.unisonVintage = 0.5f; break;
+                    case 22: cur.rt.unisonVintage = 0.0f; break;
+                    default: break;
+                    }
+                    self->proc.applyExtendedSettings(cur);
+                    self->message(cur.rt.unisonModel == 1 ? "UNISON MODEL\nANALOG (60%)"
+                                : cur.rt.unisonModel == 2 ? "UNISON MODEL\nANALOG FULL"
+                                                          : "UNISON MODEL\nCLASSIC");
+                    self->poll();
+                });
+            };
             continue;
         }
         add<Readout>(edit, *this, juce::Rectangle<float>(c.x - READ_W * 0.5f, c.top + READ_AT, READ_W, READ_H), p);
@@ -1843,6 +1931,12 @@ void SpEditor::updateHoverBarFromMouse()
     auto *under = juce::Desktop::getInstance().findComponentAt(screenPos);
     if (under != nullptr && (under == &panel || panel.isParentOf(under))) {
         const auto cid = under->getComponentID();
+        if (cid == "unison_analog") {
+            const int m = proc.extendedSettings.rt.unisonModel;
+            const juce::String val = m == 1 ? "Analog (60%)" : (m == 2 ? "Analog Full" : "Classic");
+            hoverBar.setInfo("Unison Model", val, -1, false, false, under->getDescription());
+            return;
+        }
         if (cid.startsWith("section:")) {
             const int sec = cid.fromLastOccurrenceOf(":", false, false).getIntValue();
             if (sec >= 0 && sec < 4) {

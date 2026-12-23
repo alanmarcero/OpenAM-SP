@@ -69,8 +69,8 @@ jobs:
         run: |
           cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release
           cmake --build build-tests --parallel 4
-          build-tests/sysex_test presets/Alan-M_Moog_Phatty_Rev1.syx
-          build-tests/engine_tests presets/Alan-M_Moog_Phatty_Rev1.syx
+          build-tests/sysex_test presets/Alan-M_Slim_Phatty_Rev1.syx
+          build-tests/engine_tests presets/Alan-M_Slim_Phatty_Rev1.syx
 
   # the host check and the panel as pictures (tools/snapshot.cpp), and the compare tool's self-test, without a DAW
   host-check:

@@ -1,8 +1,6 @@
 # OpenAM-SP
 
-Clean-room synthesizer plugin modeled on the Moog Slim Phatty, pre-loaded with Alan Marcero's 100-patch Slim Phatty bank. No proprietary firmware or ROM files are required, and the plugin reads and writes native Slim Phatty SysEx dumps.
-
-Unofficial project: not made, endorsed, or supported by Moog Music.
+Clean-room synthesizer plugin modeled on the Slim Phatty, pre-loaded with Alan Marcero's 100-patch Slim Phatty bank. No proprietary firmware or ROM files are required, and the plugin reads and writes native Slim Phatty SysEx dumps.
 
 ![OpenAM-SP front panel](docs/screenshots/preview.png)
 
@@ -17,8 +15,8 @@ All plugins in this collection are in beta. The Windows build is the main releas
 - Dual oscillators with continuous WAVE morphing (triangle through sawtooth and square to narrow pulse), OSC 2 FREQ, and hard SYNC.
 - Mixer with OVERLOAD drive, 1-to-4-pole ladder filter, per-voice 12 dB/oct Butterworth high-pass filter (20 Hz to 4 kHz on the EDIT page), filter and volume envelopes, glide, modulation section (6 sources, 4 destinations plus DESTINATION 2), and arpeggiator.
 - MONO mode like the hardware unit, or POLY mode from 4 to 24 voices in steps of 4 (each voice is a full mono signal path; POLY is off by default under VOICES on the EDIT page).
-- Variable unison (2 to 24 voices) in OFF, MONO, and POLY modes with detune (0 to 50 cents half-spread), constant-power stereo pan spread (0 to 100%), RMS gain compensation, and whole-note group stealing over a 96-voice pool.
-- In **Extended Settings → Tuning & Voice → Unison Model**, choose **Analog (60% detune)** for a tighter stack or **Analog (full detune)** for the full knob range. At four or more voices, **Unison Vintage** varies the voice circuits and **Unison Body** steadies the fundamental. Body backs off when the two oscillators beat against each other and bypasses hard sync. **Classic** is the default for new and existing sessions.
+- Variable unison (2 to 24 voices) in OFF, MONO, and POLY modes with front-panel `ANALOG` button/readout in the `UNISON` section, detune (0 to 50 cents half-spread), constant-power stereo pan spread (0 to 100%), RMS gain compensation, and whole-note group stealing over a 96-voice pool.
+- Front-panel **`ANALOG`** unison button (and **Extended Settings → Tuning & Voice → Unison Model**): left-click cycles **Analog (60% detune)** (the default for new instances) → **Analog (full detune)** → **Classic** with live LCD and digital cell readout feedback, and right-click/Alt-click opens quick presets for **Unison Model**, **Unison Body** (steadying the fundamental while backing off when the two oscillators beat against each other and bypassing hard sync), and **Unison Vintage** (per-card voice circuit tolerances). Existing DAW sessions without an explicit `unisonModel` recall **Classic** cleanly.
 - Two-page interface: FRONT replicates the Slim Phatty panel with four shared LED-ring encoders, parameter keys, 16x2 LCD, MASTER, PRESET, VALUE, CURSOR, and ENTER. EDIT gives every parameter its own control and readout. Both pages share a 37-key onscreen keyboard (C2-C5) with amber-backlit spring-return PITCH and latching MOD wheels.
 - PREV and NEXT step through presets (wrapping and repeating while held). Clicking the LCD opens the full preset list, and the mouse wheel over the LCD steps through presets.
 - Right-click or Alt-click any control for Lock Param, CC Assignment, and Value submenus.
@@ -37,7 +35,7 @@ See [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) for deterministic snapshot genera
 
 ## Presets and SysEx
 
-- The factory bank embeds Alan Marcero's 100 presets (`presets/Alan-M_Moog_Phatty_Rev1.syx`, OS 3.12), numbered 00-99. MIDI program change `n` selects preset `n`; user presets start at 100 and bank select (CC 0 and CC 32) reaches past 127.
+- The factory bank embeds Alan Marcero's 100 presets (`presets/Alan-M_Slim_Phatty_Rev1.syx`, OS 3.12), numbered 00-99. MIDI program change `n` selects preset `n`; user presets start at 100 and bank select (CC 0 and CC 32) reaches past 127.
 - User presets load from `.syx` files placed in `Documents/OpenAM-SP/Patches`. Bank dumps add 100 presets; preset and panel dumps add one. IMPORT copies `.syx` files or `.zip` archives into that folder.
 - Incoming MIDI SysEx dumps are saved to the user folder; preset and panel dumps also load immediately. AU hosts and the standalone app pass SysEx directly to the plugin. Because VST3 hosts filter SysEx, MIDI PORTS connects the plugin directly to hardware MIDI ports in any format.
 - RECEIVE requests the panel or full bank from a connected unit (requires MIDI PORTS).
@@ -71,8 +69,8 @@ Standalone SysEx and DSP unit tests (no JUCE required):
 ```bash
 cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release
 cmake --build build-tests
-./build-tests/sysex_test presets/Alan-M_Moog_Phatty_Rev1.syx
-./build-tests/engine_tests presets/Alan-M_Moog_Phatty_Rev1.syx
+./build-tests/sysex_test presets/Alan-M_Slim_Phatty_Rev1.syx
+./build-tests/engine_tests presets/Alan-M_Slim_Phatty_Rev1.syx
 ```
 
 Headless UI snapshot tool (`-DOPENAMSP_SNAPSHOT=ON`):

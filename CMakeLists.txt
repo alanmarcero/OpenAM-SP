@@ -68,7 +68,7 @@ juce_add_binary_data(OpenAMSPData SOURCES
     fonts/Jost-Medium.ttf
     fonts/Jost-SemiBold.ttf
     fonts/Jost-Bold.ttf
-    presets/Alan-M_Moog_Phatty_Rev1.syx)
+    presets/Alan-M_Slim_Phatty_Rev1.syx)
 
 set(OPENAMSP_SOURCES
     src/PluginProcessor.cpp
@@ -119,11 +119,11 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     add_executable(openamsp_sysex_test tests/sysex_test.c dsp/sysex.c)
-    add_test(NAME openamsp_sysex_test COMMAND openamsp_sysex_test "${CMAKE_CURRENT_SOURCE_DIR}/presets/Alan-M_Moog_Phatty_Rev1.syx")
+    add_test(NAME openamsp_sysex_test COMMAND openamsp_sysex_test "${CMAKE_CURRENT_SOURCE_DIR}/presets/Alan-M_Slim_Phatty_Rev1.syx")
 
     add_executable(openamsp_engine_tests tests/engine_tests.cpp dsp/Engine.cpp dsp/Params.cpp dsp/sysex.c)
     target_include_directories(openamsp_engine_tests PRIVATE dsp)
-    add_test(NAME openamsp_engine_tests COMMAND openamsp_engine_tests "${CMAKE_CURRENT_SOURCE_DIR}/presets/Alan-M_Moog_Phatty_Rev1.syx")
+    add_test(NAME openamsp_engine_tests COMMAND openamsp_engine_tests "${CMAKE_CURRENT_SOURCE_DIR}/presets/Alan-M_Slim_Phatty_Rev1.syx")
 
     if(OPENAMSP_SNAPSHOT)
         add_test(NAME openamsp_host_shot COMMAND OpenAmSpShot "${CMAKE_BINARY_DIR}/openamsp_ctest_shot.png" 0.75)

@@ -23,7 +23,7 @@ const sp_dump_t &factoryDump()
 {
     static const auto dump = [] {
         auto d = std::make_unique<sp_dump_t>();
-        sp_parse((const uint8_t *)BinaryData::AlanM_Moog_Phatty_Rev1_syx, (size_t)BinaryData::AlanM_Moog_Phatty_Rev1_syxSize, d.get());
+        sp_parse((const uint8_t *)BinaryData::AlanM_Slim_Phatty_Rev1_syx, (size_t)BinaryData::AlanM_Slim_Phatty_Rev1_syxSize, d.get());
         return d;
     }();
     return *dump;

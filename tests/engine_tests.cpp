@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Alan Marcero (OpenAM-SP) */
 // Tests the engine against the owner's bank, without JUCE.
 //   cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release && cmake --build build-tests
-//   build-tests/engine_tests presets/Alan-M_Moog_Phatty_Rev1.syx
+//   build-tests/engine_tests presets/Alan-M_Slim_Phatty_Rev1.syx
 #include "Engine.h"
 #include "UnisonAudio.h"
 #include <algorithm>
@@ -716,8 +716,17 @@ static void testUnisonMonoVoicesAndLiveChange()
 
 static void testUnisonDetuneEffect()
 {
+    CHECK(openam_unison::Settings{}.model == 1, "AnalogUnison default model should be 1 (Analog 60%%)");
+    {
+        const double p0 = openam_unison::pan(0, 2);
+        const double p1 = openam_unison::pan(1, 2);
+        CHECK(std::fabs(p0 + 0.70710678) < 1e-6 && std::fabs(p1 - 0.70710678) < 1e-6
+                  && std::fabs((p0 * p0 + p1 * p1) * 0.5 - 0.5) < 1e-6,
+              "Analog 2-voice pan should be +/-0.70710678 (meanSq=0.500)");
+    }
     const auto heldClassic = [](bool resize) {
         Engine synth;
+        synth.setAnalogUnison(0, 1.0f, 1.0f);
         synth.setParam(P_UNISON, UN_MONO);
         synth.setParam(P_UNISON_VOICES, 8);
         cleanTone(synth);
@@ -1098,7 +1107,7 @@ static void testOsc2FreqSmoothing()
 
 int main(int argc, char **argv)
 {
-    const char *path = argc > 1 ? argv[1] : "../presets/Alan-M_Moog_Phatty_Rev1.syx";
+    const char *path = argc > 1 ? argv[1] : "../presets/Alan-M_Slim_Phatty_Rev1.syx";
     static uint8_t file[SP_BANK_SIZE + 1];
     static sp_dump_t bank;
     FILE *f = std::fopen(path, "rb");
@@ -1158,7 +1167,7 @@ int main(int argc, char **argv)
     testFilterEgDecaysWhenVolumeEgIdle();
     testOsc2FreqSmoothing();
     {
-        // Regression: ZDF Moog ladder self-oscillates cleanly and stays in tune across 1x/2x/4x OS at high cutoff
+        // Regression: ZDF 24 dB ladder self-oscillates cleanly and stays in tune across 1x/2x/4x OS at high cutoff
         auto measureOsc = [](int q, int cut, int res, int totalSamples, int measureFrom, float &peakOut) {
             Engine e;
             e.prepare(44100.0);
