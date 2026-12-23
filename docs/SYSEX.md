@@ -8,20 +8,20 @@ The code is `dsp/sysex.c` (the codec) and `dsp/Params.cpp` (the fields as parame
 
 | Name | What it is |
 |---|---|
-| manual | Moog's Slim Phatty user's manual (2011 and 2014 editions) |
-| addendum | Moog's "Users Manual Addendum, OS v3.1 (671)", June 2011, with the OS 3.1 CC chart |
-| transfer | Moog's "Transferring presets on a Slim Phatty" (in the owner's zip) |
+| manual | Slim Phatty user's manual (2011 and 2014 editions) |
+| addendum | "Users Manual Addendum, OS v3.1 (671)", June 2011, with the OS 3.1 CC chart |
+| transfer | "Transferring presets on a Slim Phatty" (in the owner's zip) |
 | jp-ma | phatty-editor by jp-ma (2015), written against a Slim Phatty on OS 3.21: `tools/codegen-fmt.lisp` |
 | dagargo | Phatty by dagargo (2017), written against a Little Phatty Stage II: `phatty/preset.py`, `connector.py` |
 | firmware | the OS 3.12 (build 680) and OS 3.21 (build 690) update images: their menu strings |
-| bank | the owner's bank, `presets/Alan-M_Moog_Phatty_Rev1.syx` (Send All Presets, August 2018) |
+| bank | the owner's bank, `presets/Alan-M_Slim_Phatty_Rev1.syx` (Send All Presets, August 2018) |
 
 A field counts as known when two sources agree on it. No field has a hardware test vector yet;
 `docs/hardware/CHECKLIST.md` says how to make them.
 
 ## Messages
 
-All dumps start `F0 04 05` (Moog, the Phatty family) and end `F7`.
+All dumps start `F0 04 05` (manufacturer `0x04`, Phatty family `0x05`) and end `F7`.
 
 | Message | Bytes | Layout | Sources |
 |---|---|---|---|

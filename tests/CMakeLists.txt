@@ -1,7 +1,7 @@
 # The SysEx codec's and the engine's tests, without JUCE:
 #   cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release && cmake --build build-tests
-#   build-tests/sysex_test presets/Alan-M_Moog_Phatty_Rev1.syx
-#   build-tests/engine_tests presets/Alan-M_Moog_Phatty_Rev1.syx
+#   build-tests/sysex_test presets/Alan-M_Slim_Phatty_Rev1.syx
+#   build-tests/engine_tests presets/Alan-M_Slim_Phatty_Rev1.syx
 cmake_minimum_required(VERSION 3.22)
 project(OpenAMSPTests LANGUAGES C CXX)
 set(CMAKE_C_STANDARD 11)

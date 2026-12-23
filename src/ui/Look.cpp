@@ -860,7 +860,7 @@ void drawKeyboardDeck(juce::Graphics &g, float upperH, float totalH, juce::Recta
     g.setColour(Colours::black.withAlpha(0.65f));
     g.drawRoundedRectangle(lhcp.expanded(0.15f), 1.7f, 0.35f);
 
-    // Authentic Moog Little Phatty white silkscreened tapered scales beside each wheel slot
+    // Authentic Little Phatty white silkscreened tapered scales beside each wheel slot
     const float pScaleX = pitchSlot.getX() - 3.0f;
     Path pitchScale;
     pitchScale.addTriangle(pScaleX - 0.7f, pitchSlot.getY() + 1.0f, pScaleX + 0.7f, pitchSlot.getY() + 1.0f, pScaleX, pitchSlot.getCentreY() - 2.2f);
@@ -911,7 +911,7 @@ void drawPhattyWheel(juce::Graphics &g, juce::Rectangle<float> slot, float value
     g.setColour(Colour(0xff050506));
     g.fillRoundedRectangle(well, 1.3f);
 
-    // Iconic Moog Little Phatty Stage II warm amber-orange internal LED backlighting glowing along both sides
+    // Little Phatty Stage II warm amber-orange internal LED backlighting glowing along both sides
     const float crestY = well.getBottom() - well.getHeight() * (0.18f + 0.64f * v);
     {
         Graphics::ScopedSaveState ss(g);
@@ -932,7 +932,7 @@ void drawPhattyWheel(juce::Graphics &g, juce::Rectangle<float> slot, float value
         g.setGradientFill(bottomGlow);
         g.fillRect(well.reduced(0.35f, 0.6f));
 
-        // Molded matte charcoal rubberized Moog wheel drum with glowing translucent amber side piping
+        // Molded matte charcoal rubberized wheel drum with glowing translucent amber side piping
         const auto drum = well.reduced(1.55f, 1.0f);
         ColourGradient drumVert(Colour(0xff141417), drum.getX(), drum.getY(), Colour(0xff101012), drum.getX(), drum.getBottom(), false);
         drumVert.addColour(0.24, Colour(0xff34353a));
@@ -963,7 +963,7 @@ void drawPhattyWheel(juce::Graphics &g, juce::Rectangle<float> slot, float value
             g.fillRect(drum.getX() + 0.9f, ry + 0.28f, drum.getWidth() - 1.8f, 0.22f);
         }
 
-        // Concave Moog finger scoop & bright illuminated center marker
+        // Concave finger scoop & bright illuminated center marker
         const auto scoop = Rectangle<float>(drum.getWidth() - 1.0f, 4.8f).withCentre({drum.getCentreX(), crestY});
         ColourGradient scoopGrad(Colour(0xff0b0b0d), scoop.getX(), scoop.getY(),
                                  Colour(0xff52535b), scoop.getX(), scoop.getBottom(), false);

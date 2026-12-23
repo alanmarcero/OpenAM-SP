@@ -13,14 +13,14 @@ downloads.
 - Package CLAP in CI and macOS .pkg, preserve locked master section on state restore, use keyboardState.reset() on panic, and fix WAV overwrite and Linux config path.
 
 ## 0.2.3
-- Add Moog Little Phatty Stage II-inspired lower keyboard deck (1858 x 790) with 37-key onscreen keyboard (C2-C5), translucent amber-backlit spring-return PITCH wheel, and latching MOD wheel synced with incoming MIDI and host controller messages.
+- Add Little Phatty Stage II-inspired lower keyboard deck (1858 x 790) with 37-key onscreen keyboard (C2-C5), translucent amber-backlit spring-return PITCH wheel, and latching MOD wheel synced with incoming MIDI and host controller messages.
 
 ## 0.2.2
 - Unify parameter locking across every parameter under a single Right/Alt-click `Lock Param` menu item.
 - Add CC Assignment and Value submenus to control right-click menus.
 
 ## 0.2.1
-- Factory presets: tune off-frequency presets in `Alan-M_Moog_Phatty_Rev1.syx` so every preset plays exact concert pitch (or exact fifth). Fixed `39 BA RunwayGldr` (+6.58 st -> +7.00 st), centered dominant/solo OSC 2 presets (`41 BA Timecp1983` and 6 solo-OSC 2 presets), and tightened heavy two-oscillator detuning on 31 presets to within ~6 cents while keeping `CALIBRATION` and all hard-sync presets untouched.
+- Factory presets: tune off-frequency presets in `Alan-M_Slim_Phatty_Rev1.syx` so every preset plays exact concert pitch (or exact fifth). Fixed `39 BA RunwayGldr` (+6.58 st -> +7.00 st), centered dominant/solo OSC 2 presets (`41 BA Timecp1983` and 6 solo-OSC 2 presets), and tightened heavy two-oscillator detuning on 31 presets to within ~6 cents while keeping `CALIBRATION` and all hard-sync presets untouched.
 
 ## 0.2.0
 - Variable unison (2 to 24 voices) with OFF, MONO and POLY modes, live unison voice count updates, detune (0 to 50 cents half-spread), alternating constant-power stereo pan spread (0 to 100%), RMS gain compensation and whole-note group stealing over a 96-voice pool.

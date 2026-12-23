@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Alan Marcero (OpenAM-SP) */
 // Tests the SysEx codec against the owner's bank.
-//   cc -O2 -Wall -o sysex_test sysex_test.c ../dsp/sysex.c && ./sysex_test ../presets/Alan-M_Moog_Phatty_Rev1.syx
+//   cc -O2 -Wall -o sysex_test sysex_test.c ../dsp/sysex.c && ./sysex_test ../presets/Alan-M_Slim_Phatty_Rev1.syx
 #include "../dsp/sysex.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,7 +150,7 @@ static void test_refused(size_t len)
 
 int main(int argc, char **argv)
 {
-    const char *path = argc > 1 ? argv[1] : "../presets/Alan-M_Moog_Phatty_Rev1.syx";
+    const char *path = argc > 1 ? argv[1] : "../presets/Alan-M_Slim_Phatty_Rev1.syx";
     FILE *f = fopen(path, "rb");
     if (!f) { printf("cannot open %s\n", path); return 2; }
     const size_t len = fread(file, 1, sizeof file, f);

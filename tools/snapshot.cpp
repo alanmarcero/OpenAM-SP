@@ -457,10 +457,38 @@ int main(int argc, char **argv)
         }
         std::printf("  %d of %d parameters have a control that moves them\n", params.size() - missing, params.size());
         check(missing == 0 && params.size() == NPARAM + 1, "every parameter and the volume has a control");
-        // Verify Pitch wheel, Mod wheel, and 37-key keyboard interaction
+        // Verify ANALOG unison button on EDIT page, Pitch wheel, Mod wheel, and 37-key keyboard interaction
+        juce::Component *ak = nullptr;
+        for (auto *child : panel->getChildren())
+            if (auto *found = child->findChildWithID("unison_analog"))
+                ak = found;
+        check(ak != nullptr && proc.extendedSettings.rt.unisonModel == 1,
+              "UNISON ANALOG button exists on EDIT page and defaults to Analog 60% (model 1)");
+        if (ak != nullptr) {
+            bool anyOverlap = false;
+            if (auto *editParent = ak->getParentComponent()) {
+                for (auto *sib : editParent->getChildren())
+                    if (sib != ak && sib->getBounds().intersects(ak->getBounds()))
+                        anyOverlap = true;
+            }
+            check(!anyOverlap, "UNISON ANALOG button does not overlap any sibling control");
+            const auto t = juce::Time::getCurrentTime();
+            const auto akMid = ak->getLocalBounds().getCentre().toFloat();
+            auto clickAk = [&] {
+                ak->mouseDown(juce::MouseEvent(src, akMid, left, 0.0f, 0, 0, 0, 0, ak, ak, t, akMid, t, 1, false));
+                ak->mouseUp(juce::MouseEvent(src, akMid, left, 0.0f, 0, 0, 0, 0, ak, ak, t, akMid, t, 1, false));
+            };
+            clickAk();
+            const int m1 = proc.extendedSettings.rt.unisonModel;
+            clickAk();
+            const int m2 = proc.extendedSettings.rt.unisonModel;
+            clickAk();
+            const int m3 = proc.extendedSettings.rt.unisonModel;
+            check(m1 == 2 && m2 == 0 && m3 == 1, "UNISON ANALOG button cycles Analog 60% -> Analog Full -> Classic -> Analog 60%");
+        }
         auto *pw = panel->findChildWithID("wheel:pitch");
         auto *mw = panel->findChildWithID("wheel:mod");
-        auto *kb = panel->findChildWithID("keyboard:moog");
+        auto *kb = panel->findChildWithID("keyboard:phatty");
         check(pw != nullptr && mw != nullptr && kb != nullptr, "pitch wheel, mod wheel, and 37-key keyboard exist");
         if (pw != nullptr && mw != nullptr && kb != nullptr) {
             const auto t = juce::Time::getCurrentTime();

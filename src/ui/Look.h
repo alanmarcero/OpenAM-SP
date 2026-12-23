@@ -109,7 +109,7 @@ void drawLcd(juce::Graphics &, juce::Rectangle<float> opening, juce::Point<float
              const juce::String &line2);
 // A value in a small dark window.
 void drawReadout(juce::Graphics &, juce::Rectangle<float> r, const juce::String &);
-// Lower Little Phatty keyboard deck surround, glowing amber-orange backlit Moog wheels, and 37-key keybed.
+// Lower Little Phatty keyboard deck surround, glowing amber-orange backlit wheels, and 37-key keybed.
 void drawKeyboardDeck(juce::Graphics &, float upperH, float totalH, juce::Rectangle<float> pitchSlot,
                       juce::Rectangle<float> modSlot, juce::Rectangle<float> kbWell);
 void drawPhattyWheel(juce::Graphics &, juce::Rectangle<float> slot, float value, bool isPitch, bool dragging);
