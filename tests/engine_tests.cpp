@@ -1295,6 +1295,59 @@ int main(int argc, char **argv)
         };
         const double asrSaw = syncAsrDb(1365), asrSq = syncAsrDb(2730);
         CHECK(asrSaw < -50.0 && asrSq < -55.0, "Hard-sync +19st 2x ASR too high: saw=%.2f sq=%.2f dB", asrSaw, asrSq);
+
+        // Smooth release tail across 10 ms windows at 48 kHz: no abrupt cliff, reaches deep tail < -66 dB, then idle.
+        {
+            constexpr int kWin = 480;
+            Engine e;
+            e.setParam(P_OSC1_WAVE, 1365);
+            e.setParam(P_OSC1_LEVEL, 4095);
+            e.setParam(P_OSC2_LEVEL, 0);
+            e.setParam(P_CUTOFF, 4095);
+            e.setParam(P_RESONANCE, 0);
+            e.setParam(P_VOL_A, 0);
+            e.setParam(P_VOL_D, 0);
+            e.setParam(P_VOL_S, 4095);
+            e.setParam(P_VOL_R, 2600);
+            e.setParam(P_EG_RELEASE, 1);
+            e.prepare(SR);
+            e.noteOn(60, 110);
+            play(e, 250 * MS);
+            std::vector<float> wL(kWin), wR(kWin);
+            auto nextWinRms = [&]() {
+                e.render(wL.data(), wR.data(), nullptr, kWin);
+                double acc = 0.0;
+                int idx = 0;
+                while (idx < kWin) {
+                    acc += (double)wL[(size_t)idx] * (double)wL[(size_t)idx];
+                    idx++;
+                }
+                return (float)std::sqrt(acc / (double)kWin);
+            };
+            float prevRms = nextWinRms();
+            CHECK(prevRms > 0.05f, "SP smooth release sustained RMS too low: %.5f", prevRms);
+            e.noteOff(60);
+            bool cliff = false;
+            bool steepStep = false;
+            bool sawDeepTail = false;
+            int w = 0;
+            while (w < 200) {
+                const float curRms = nextWinRms();
+                if (prevRms > 0.012589f && curRms < 3.1623e-5f)
+                    cliff = true;
+                if (prevRms > 1e-3f && curRms < prevRms * 0.316f)
+                    steepStep = true;
+                if (curRms > 0.0f && curRms < 5e-4f)
+                    sawDeepTail = true;
+                prevRms = curRms;
+                w++;
+            }
+            CHECK(!cliff && !steepStep, "SP abrupt release cliff=%d steep=%d", (int)cliff, (int)steepStep);
+            CHECK(sawDeepTail, "SP release missed smooth deep tail (0 < rms < 5e-4)");
+            CHECK(e.voicesSounding() == 0 && prevRms == 0.0f,
+                  "SP release did not reach exact idle silence (voices=%d endRms=%.3e)",
+                  e.voicesSounding(), prevRms);
+        }
     }
     std::printf(failures ? "%d FAILED\n" : "engine: all passed\n", failures);
     return failures ? 1 : 0;
