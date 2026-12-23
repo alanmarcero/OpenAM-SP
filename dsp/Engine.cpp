@@ -982,9 +982,9 @@ void Engine::render(float *L, float *R, const float *ext, int n)
             // An analog oscillator's pitch drifts slowly, below 0.6 Hz.
             const float driftCoef = TWO_PI * 0.6f * chunkSeconds;
             const float spread = unisonSpreadSmooth * 0.01f;
-            const auto stepRelease = [chunkSeconds](Env &e, float releaseSeconds) {
+            const auto stepRelease = [chunkSeconds](Env &e, float releaseSeconds, float floor = 1.5e-5f) {
                 e.level *= std::exp(-chunkSeconds / (0.25f * releaseSeconds));
-                if (e.level < 0.0005f) {
+                if (e.level < floor) {
                     e.level = 0.0f;
                     e.stage = ST_IDLE;
                 }
@@ -998,7 +998,7 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     v.idleSamples += CHUNK;
                     if (v.env[0].stage != ST_IDLE) {
                         v.env[0].stage = ST_RELEASE;
-                        stepRelease(v.env[0], P[P_EG_RELEASE] ? egSeconds(knob[P_FLT_R]) : 0.005f);
+                        stepRelease(v.env[0], P[P_EG_RELEASE] ? egSeconds(knob[P_FLT_R]) : 0.005f, 1e-4f);
                     }
                     if (idx > 0 && !lfoLocked) {
                         v.lfoPhase += lfoStep * (float)CHUNK;
@@ -1043,7 +1043,7 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     case ST_DECAY:
                         e.level = sustainLevel +
                                   (e.level - sustainLevel) * std::exp(-chunkSeconds / (0.25f * timing * egSeconds(knob[attack + 1])));
-                        if (std::fabs(e.level - sustainLevel) < 0.002f) e.stage = ST_SUSTAIN;
+                        if (std::fabs(e.level - sustainLevel) < 1.5e-5f) e.stage = ST_SUSTAIN;
                         break;
                     case ST_SUSTAIN:
                         e.level = sustainLevel;
