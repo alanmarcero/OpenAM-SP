@@ -127,9 +127,9 @@ int main(int argc, char **argv)
         m.addEvent(juce::MidiMessage::programChange(1, 5), 0);
         block(m);
         juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
-        check(proc.getCurrentProgram() == 5 && proc.getProgramName(5).startsWith("05 ") && !proc.edited()
+        check(proc.getCurrentProgram() == 5 && proc.getProgramName(5) == "BA DiRt" && !proc.edited()
                   && proc.value(P_HPF) == 0,
-              "program change 5 selects preset 05; the host's program, parameters and HPF reset follow");
+              "program change 5 selects BA DiRt; the host's program, parameters and HPF reset follow");
     }
     {
         Program p = proc.currentProgram();
