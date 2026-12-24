@@ -746,6 +746,8 @@ int Engine::controllerParamForCc(int cc)
 {
     if (cc == 1 || cc == 33 || cc == 64 || cc >= 120)
         return -1;
+    if (cc == 103)
+        return P_MOD_RATE;
     const bool isLsb = cc >= 32 && cc < 64;
     const int knobCc = isLsb ? cc - 32 : cc;
     const CcDef *def = std::find_if(CC_MAP, CC_MAP + NPARAM, [knobCc](const CcDef &d) { return d.cc == knobCc; });
@@ -780,6 +782,13 @@ int Engine::controller(int cc, int value)
     if (cc >= 123) {
         allOff();
         return -1;
+    }
+    // CC 103 sets the LFO clock division. MOD RATE selects the division only while LFO SYNC is on.
+    if (cc == 103) {
+        if (!P[P_LFO_SYNC]) return -1;
+        const int division = std::min(value / 6, NDIV - 1);
+        setParam(P_MOD_RATE, (NDIV - 1 - division) * 4095 / (NDIV - 1));
+        return P_MOD_RATE;
     }
 
     // CC n + 32 carries the LSB of the knob on CC n.

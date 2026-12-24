@@ -363,6 +363,41 @@ static void testCcArpOctaves()
           lowest, plusOne, highest);
 }
 
+// CC 103 (OS 3.1 chart) picks the LFO clock division in steps of 6: 0 is 1/32 T, 54 is 1/4, 126 is 4 WH.
+static void testCcLfoClockDivision()
+{
+    Engine engine;
+    engine.prepare(SR);
+    engine.host(false, 0.0, 120.0);
+    const int unsynced = engine.controller(103, 54);
+    const int freeRate = engine.param(P_MOD_RATE);
+    engine.setParam(P_LFO_SYNC, 1);
+    const int synced = engine.controller(103, 54);
+
+    // The LFO's rising zero crossings give its period. A 1/4 note at 120 BPM is 24000 samples.
+    std::vector<int> rising;
+    std::vector<float> left(16), right(16);
+    float previous = engine.lfoValue();
+    for (int at = 16; at <= 3 * 24000; at += 16) {
+        engine.render(left.data(), right.data(), nullptr, 16);
+        if (previous < 0.0f && engine.lfoValue() >= 0.0f) rising.push_back(at);
+        previous = engine.lfoValue();
+    }
+    const int period = rising.size() >= 2 ? rising[1] - rising[0] : 0;
+    engine.controller(103, 0);
+    const int shortest = engine.param(P_MOD_RATE);
+    engine.controller(103, 126);
+    const int longest = engine.param(P_MOD_RATE);
+
+    CHECK(unsynced == -1 && freeRate == PARAMS[P_MOD_RATE].def && synced == P_MOD_RATE
+              && Engine::controllerParamForCc(103) == P_MOD_RATE,
+          "CC 103: %d with LFO SYNC off (MOD RATE %d), %d with it on, not -1 and MOD RATE", unsynced, freeRate, synced);
+    CHECK(std::abs(period - 24000) <= 32, "CC 103 at 54 (1/4 at 120 BPM) gives an LFO period of %d samples, not 24000",
+          period);
+    CHECK(shortest == PARAMS[P_MOD_RATE].hi && longest == PARAMS[P_MOD_RATE].lo,
+          "CC 103 at 0 and 126 set MOD RATE to %d and %d, not its top and bottom", shortest, longest);
+}
+
 // Full MOD AMOUNT on pitch at 6 Hz (MOD RATE 1780).
 static std::vector<float> wheelNote(void (*setWheel)(Engine &))
 {
@@ -1138,6 +1173,7 @@ int main(int argc, char **argv)
     testCcKnob14Bit();
     testCcSwitch();
     testCcArpOctaves();
+    testCcLfoClockDivision();
     testCcModWheel();
     testModWheelZero();
     testPolyRoundRobin();
