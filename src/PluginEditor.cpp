@@ -1866,8 +1866,16 @@ void SpEditor::toggleSettings()
         cb.onResetTuning = [this] { proc.resetCustomTuning(); };
         cb.onSaveCcProfile = [this](const juce::File &f) { proc.midiCc.saveProfile(f); };
         cb.onLoadCcProfile = [this](const juce::File &f) { proc.midiCc.loadProfile(f); };
+        suite::ExtendedSettingsCapabilities caps;
+        caps.showSafetyBuffer = false;
+        caps.showTurboMidi = false;
+        caps.showMulticore = false;
+        caps.showOpenGl = false;
+        caps.showMacros = false;
+        caps.showPriorityControls = false;
+        caps.showAuthenticDac = false;
         settingsOverlay = std::make_unique<suite::ExtendedSettingsDialog>(
-            proc.extendedSettings, &proc.midiCc, &proc.mtsEspClient(), hw, std::move(cb), "OpenAM-SP");
+            proc.extendedSettings, &proc.midiCc, &proc.mtsEspClient(), hw, std::move(cb), "OpenAM-SP", caps);
         addChildComponent(*settingsOverlay);
     }
     const bool show = !settingsOverlay->isVisible();

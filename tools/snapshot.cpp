@@ -398,6 +398,40 @@ int main(int argc, char **argv)
         check(proc.getCurrentProgram() == 0, "NEXT from the last preset comes back to 00");
     }
     {
+        // Open Extended Settings and read the text of each control on all tabs. SP reads none of the settings below.
+        juce::StringArray texts;
+        juce::Button *settingsButton = nullptr;
+        std::function<void(juce::Component &)> scan = [&](juce::Component &c) {
+            if (auto *b = dynamic_cast<juce::Button *>(&c)) {
+                texts.add(b->getButtonText());
+                if (b->getTitle() == "Settings")
+                    settingsButton = b;
+            }
+            if (auto *l = dynamic_cast<juce::Label *>(&c))
+                texts.add(l->getText());
+            if (auto *tabs = dynamic_cast<juce::TabbedComponent *>(&c))
+                for (int i = 0; i < tabs->getNumTabs(); i++)
+                    scan(*tabs->getTabContentComponent(i));
+            for (auto *child : c.getChildren())
+                scan(*child);
+        };
+        scan(*ed);
+        int shown = 0;
+        if (settingsButton != nullptr) {
+            settingsButton->onClick();
+            texts.clear();
+            scan(*ed);
+            settingsButton->onClick();
+            for (const char *text : {"HW Safety Buffer:", "Turbo MIDI (vs Authentic 31.25 kbps UART)",
+                                     "CPU Multicore Processing", "OpenGL UI Acceleration (restart editor)",
+                                     "Assignable Macros (1-8):", "Voice Steal Priority:", "Mono Note Priority:",
+                                     "Authentic Hardware DAC Character"})
+                shown += texts.contains(text) ? 1 : 0;
+        }
+        check(texts.contains("Polyphony Limit (0=Def):") && shown == 0,
+              "Extended Settings shows no control for a setting that SP ignores");
+    }
+    {
         // Every control with an ID, on both pages: "knob:<param>" dragged, "key:<param>" clicked, each must move its
         // parameter; "select:<section>:<param>" clicked, then its section's knob ("section:<section>") dragged must
         // move that parameter.
