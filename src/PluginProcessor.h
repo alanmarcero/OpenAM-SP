@@ -39,7 +39,8 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 10.0; }
+    // VOL release to -60 dB at 10 s (17.9 s), plus the Post-FX delay at 1.9 s and 0.88 feedback to -60 dB (91.7 s).
+    double getTailLengthSeconds() const override { return 110.0; }
 
     // A VST3 host reads the program count once.
     static constexpr int HOST_PROGRAMS = 1024;
