@@ -1394,6 +1394,7 @@ void Panel::buildFront()
                 if (!held.empty()) {
                     for (int i = 0; i < NPATCH; i++)
                         proc.setValue(i, held[(size_t)i]);
+                    proc.setValue(P_HPF, held.back());
                     held.clear();
                     return;
                 }
@@ -1401,6 +1402,7 @@ void Panel::buildFront()
                     return;
                 for (int i = 0; i < NPATCH; i++)
                     held.push_back(proc.value(i));
+                held.push_back(proc.value(P_HPF));   // the revert sets HPF to 0
                 proc.revertCurrentPatch();
             };
             light = [this] { return proc.edited() ? Light::amber : Light::red; };
