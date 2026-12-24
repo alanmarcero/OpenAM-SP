@@ -340,20 +340,24 @@ public:
         std::istringstream iss(sclText);
         std::string line;
         std::string description;
+        bool hasDescription = false;
         int expectedCount = -1;
         std::vector<double> cents;
 
         while (std::getline(iss, line)) {
             const auto first = line.find_first_not_of(" \t\r\n");
-            if (first == std::string::npos)
+            if (first != std::string::npos && line[first] == '!')
                 continue;
-            if (line[first] == '!')
-                continue;
-            const std::string trimmed = line.substr(first);
-            if (description.empty() && expectedCount < 0) {
-                description = trimmed;
+            // The first line that is not a comment is the description. A scale with no description has an empty line.
+            if (!hasDescription) {
+                hasDescription = true;
+                if (first != std::string::npos)
+                    description = line.substr(first);
                 continue;
             }
+            if (first == std::string::npos)
+                continue;
+            const std::string trimmed = line.substr(first);
             if (expectedCount < 0) {
                 expectedCount = std::atoi(trimmed.c_str());
                 if (expectedCount <= 0 || expectedCount > 128)
