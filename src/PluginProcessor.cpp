@@ -793,13 +793,15 @@ void SpProcessor::handleMidi(const juce::MidiMessage &m)
 }
 
 // JUCE's default ignores MIDI while bypassed, so a note-off or pedal up sent then is lost.
-void SpProcessor::processBlockBypassed(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &)
+void SpProcessor::processBlockBypassed(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
 {
     if (!bypassed) {
         engine.resetControllers();
         engine.allOff();
         bypassed = true;
     }
+    // The on-screen keyboard follows the MIDI input while bypassed, so a key released then goes up.
+    keyboardState.processNextMidiBuffer(midi, 0, buffer.getNumSamples(), false);
     buffer.clear();
 }
 
