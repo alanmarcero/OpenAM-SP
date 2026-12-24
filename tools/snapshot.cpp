@@ -69,6 +69,27 @@ int main(int argc, char **argv)
     };
 
     {
+        // with a device manager, the bridge acts as in the Standalone
+        auto &bridge = suite::StandaloneAudioBridge::instance();
+        juce::AudioDeviceManager devices;
+        bridge.setDeviceManager(&devices);
+        const auto wav = juce::File::createTempFile(".wav");
+        bridge.startRecordingWav(wav, 48000.0);
+        bridge.setMetronomeEnabled(true);
+        float peak = 0.0f;
+        for (int b = 0; b < 4; b++)
+            peak = juce::jmax(peak, block({}));
+        bridge.setMetronomeEnabled(false);
+        bridge.stopRecordingWav();
+        bridge.setDeviceManager(nullptr);
+        juce::WavAudioFormat format;
+        std::unique_ptr<juce::AudioFormatReader> rec(format.createReaderFor(wav.createInputStream().release(), true));
+        check(rec != nullptr && rec->lengthInSamples == 4 * 512, "Rec WAV records the Standalone's output");
+        check(peak > 0.1f, "the Standalone's metronome clicks");
+        rec.reset();
+        wav.deleteFile();
+    }
+    {
         float peak = 0.0f;
         for (int b = 0; b < 200; b++) {
             juce::MidiBuffer m;
