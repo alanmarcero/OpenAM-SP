@@ -353,6 +353,7 @@ int main(int argc, char **argv)
         bm.addEvent(juce::MidiMessage::noteOff(1, 48), 0);
         bm.addEvent(juce::MidiMessage::controllerEvent(1, 64, 0), 10);
         proc.processBlockBypassed(buf, bm);
+        check(!proc.keyboardState.isNoteOn(1, 48), "the keyboard releases a key whose note-off arrives during a host bypass");
         bm.clear();
         bm.addEvent(juce::MidiMessage::noteOn(1, 55, (juce::uint8)100), 0);
         bm.addEvent(juce::MidiMessage::noteOff(1, 55), 200);
