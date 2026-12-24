@@ -704,6 +704,23 @@ int main(int argc, char **argv)
             panel->message({});
             check(panel->lcdLine(0) == "Init Patch" && !proc.edited(),
                   "Init Patch updates LCD line 0 and clears edited flag");
+
+            // SP-c1: PRESET (43.2, 78.85 mm) toggles the edit and its reference sound
+            auto *presetKey = ed->getComponentAt(
+                ed->getLocalPoint(panel, juce::Point<float>((43.2f + spui::EAR) * spui::MM, 78.85f * spui::MM)).roundToInt());
+            auto pressPreset = [&] {
+                const auto mid = presetKey->getLocalBounds().getCentre().toFloat();
+                presetKey->mouseDown(juce::MouseEvent(src, mid, left, 0.0f, 0, 0, 0, 0, presetKey, presetKey, t, mid, t, 1, false));
+                presetKey->mouseUp(juce::MouseEvent(src, mid, left, 0.0f, 0, 0, 0, 0, presetKey, presetKey, t, mid, t, 1, false));
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+            };
+            proc.setValue(P_CUTOFF, 1000);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(100);
+            pressPreset();
+            const bool stored = proc.value(P_CUTOFF) == PARAMS[P_CUTOFF].def && proc.activePatchDisplayName() == "Init Patch";
+            pressPreset();
+            check(stored && proc.value(P_CUTOFF) == 1000 && proc.activePatchDisplayName() == "Init Patch",
+                  "PRESET plays the Init Patch for an edit of it, then the edit again");
         }
         for (int i = 0; i < params.size(); i++)
             params[i]->setValueNotifyingHost(saved[(size_t)i]);

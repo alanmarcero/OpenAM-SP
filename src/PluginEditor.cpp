@@ -1401,7 +1401,7 @@ void Panel::buildFront()
                     return;
                 for (int i = 0; i < NPATCH; i++)
                     held.push_back(proc.value(i));
-                proc.setCurrentProgram(proc.getCurrentProgram());
+                proc.revertCurrentPatch();
             };
             light = [this] { return proc.edited() ? Light::amber : Light::red; };
             break;

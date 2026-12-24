@@ -1358,7 +1358,8 @@ void SpProcessor::loadInitPatch()
 
 void SpProcessor::revertCurrentPatch()
 {
-    applyProgram(cleanProgram, true);
+    // Restore the sound that edited() compares with
+    applyProgram(activeDisplayNameOverride.isNotEmpty() ? cleanProgram : programs[(size_t)program].prog, true);
     patchChangeSeq.fetch_add(1, std::memory_order_release);
     captureUndoSnapshot();
     lastSession.markDirty();
