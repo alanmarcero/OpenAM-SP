@@ -467,6 +467,23 @@ int main(int argc, char **argv)
         check(litWhenOn, "the LIM button is lit only while the limiter is on");
     }
     {
+        // The Guide tab must not name the Esc key or a file type that the editor does not accept as a drop.
+        juce::String guide;
+        for (auto *c : ed->getChildren())
+            if (auto *dialog = dynamic_cast<suite::ExtendedSettingsDialog *>(c))
+                for (auto *d : dialog->getChildren())
+                    if (auto *tabs = dynamic_cast<juce::TabbedComponent *>(d))
+                        for (auto *page : tabs->getTabContentComponent(tabs->getNumTabs() - 1)->getChildren())
+                            if (auto *text = dynamic_cast<juce::TextEditor *>(page))
+                                guide = text->getText();
+        auto *spEditor = dynamic_cast<SpEditor *>(ed.get());
+        bool accepted = guide.contains(".syx") && !guide.contains("Esc");
+        for (const auto &word : juce::StringArray::fromTokens(guide, " ,\n", ""))
+            if (word.startsWithChar('.') && word.length() == 4)
+                accepted = accepted && spEditor->isInterestedInFileDrag(juce::StringArray("f" + word));
+        check(accepted, "the Guide tab names only the file types that the editor accepts as a drop");
+    }
+    {
         // Every control with an ID, on both pages: "knob:<param>" dragged, "key:<param>" clicked, each must move its
         // parameter; "select:<section>:<param>" clicked, then its section's knob ("section:<section>") dragged must
         // move that parameter.
