@@ -271,6 +271,22 @@ int main(int argc, char **argv)
         proc.applyExtendedSettings(es);
         check(undoOk && redoOk && abOk && extOk, "Undo/Redo, A/B compare, and ExtendedSettings round-trip through DAW state");
 
+        // The default SoftClip limiter must not color a normal level.
+        suite::SafetyLimiter softClip;
+        softClip.prepare(48000.0);
+        softClip.setMode(suite::SafetyLimiter::Mode::SoftClip);
+        std::vector<float> quiet(4800), loud(4800);
+        for (int i = 0; i < 4800; i++) {
+            quiet[(size_t)i] = 0.5f * std::sin(juce::MathConstants<float>::twoPi * 1000.0f * (float)i / 48000.0f);
+            loud[(size_t)i] = 4.0f * quiet[(size_t)i];
+        }
+        std::vector<float> quietOut = quiet, loudOut = loud;
+        softClip.process(quietOut.data(), nullptr, 4800);
+        softClip.process(loudOut.data(), nullptr, 4800);
+        const float loudPeak = juce::FloatVectorOperations::findMaximum(loudOut.data(), 4800);
+        check(quietOut == quiet && loudPeak <= juce::Decibels::decibelsToGain(softClip.ceilingDb()),
+              "SoftClip passes a -6 dBFS sine unchanged and holds a +6 dBFS sine under the ceiling");
+
         // Every note let go must end, at any host block size and event offset. Each event: its sample, the message.
         std::vector<std::pair<int, juce::MidiMessage>> ev = {
             {0, juce::MidiMessage::noteOn(1, 60, (juce::uint8)100)},
