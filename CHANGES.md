@@ -4,6 +4,21 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.4
+- Receive CC 103 for the LFO clock division, as the OS 3.1 CC chart lists it.
+- With Arp Gate over 100% in POLY and POLY UNISON, each step now holds only until the next step starts, so earlier voices no longer stay gated.
+- With MPE, a note-off from one channel no longer ends a key that another channel holds.
+- With a custom tuning, the Extended Settings master tune is applied once (A4 = 442 Hz played 444 Hz before).
+- Load Scala .scl files whose description line is empty.
+- The SoftClip limiter passes audio below 0.70 of its ceiling unchanged.
+- Report a 110 s tail, which covers the longest VOL release and the Post-FX delay, so offline bounces keep the whole ring.
+- A keyboard key whose note-off arrives while the host bypasses the plugin no longer stays lit.
+- The LIM button stays lit only while the limiter is on.
+- Extended Settings no longer shows controls that SP does not read.
+- Standalone crash recovery now checks the settings file the app writes, and validator runs no longer overwrite the last-session file.
+- Three factory preset names no longer carry a manufacturer name.
+- The Guide tab matches what the editor does, and the README lists the CLAP format.
+
 ## 0.3.3
 - Default Unison Model to `Analog (60% detune)`, add front-panel `UNISON ANALOG` button/readout with Body/Vintage presets, and remove manufacturer brand names across UI and docs.
 - Lower envelope release floor to `-96.5 dB` for smooth asymptotic fade-out to silence.
