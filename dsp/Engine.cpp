@@ -243,7 +243,7 @@ void Engine::setParam(int p, int v)
     std::copy(keys, keys + count, held);
     nkeys = 0;
     for (int i = 0; i < count; i++) {
-        noteOn(held[i].note, held[i].velocity);
+        noteOnMpe(held[i].note, held[i].velocity, held[i].channel);
         if (nkeys > 0) keys[nkeys - 1].sustained = held[i].sustained;
     }
 }
@@ -535,7 +535,7 @@ void Engine::noteOn(int note, int velocity)
     // A held key struck again plays as a new note.
     release(note);
     const bool wasHeld = nkeys > 0;
-    if (nkeys < NKEYS) keys[nkeys++] = {note, velocity, false};
+    if (nkeys < NKEYS) keys[nkeys++] = {note, velocity, false, pendingMpeChannel};
 
     if (P[P_ARP_ON]) {
         // LATCH: the first key after all keys are released starts a new list.
@@ -576,7 +576,10 @@ void Engine::noteOnMpe(int note, int velocity, int channel)
 
 void Engine::noteOffMpe(int note, int channel)
 {
-    (void)channel;
+    // A note struck again on another channel moves its key to that channel. Then a note-off from the old channel
+    // does nothing.
+    const auto isKey = [note, channel](const Key &k) { return k.note == note && k.channel == channel; };
+    if (std::none_of(keys, keys + nkeys, isKey)) return;
     noteOff(note);
 }
 

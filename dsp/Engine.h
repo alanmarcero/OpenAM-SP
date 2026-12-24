@@ -78,6 +78,7 @@ private:
     struct Key {
         int note, velocity;
         bool sustained;                              // released while the sustain pedal is down
+        int channel = 0;                             // the MPE member channel, or 0
     };
     struct Voice {
         int note = 60, velocity = 0;

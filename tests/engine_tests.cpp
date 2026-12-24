@@ -514,6 +514,26 @@ static void testCustomTuningMasterTuneOnce()
     CHECK(std::fabs(hz - 442.0f) < 0.05f, "A4 = 442 Hz with a custom 12-note equal table plays %.2f Hz, not 442", hz);
 }
 
+// A grid controller can play one note on two MPE channels. A note-off on the first channel must not end the second.
+static void testMpeNoteOffChannel()
+{
+    Engine engine;
+    engine.setParam(P_VOICES, 2);
+    cleanTone(engine);
+    engine.setMpeConfig(true, 48);
+    engine.noteOnMpe(60, 100, 2);
+    play(engine, 100 * MS);
+    engine.noteOnMpe(60, 100, 3);
+    const float held = rmsIn(play(engine, 200 * MS), 100 * MS, 200 * MS);
+    engine.noteOffMpe(60, 2);
+    const float after = rmsIn(play(engine, 200 * MS), 100 * MS, 200 * MS);
+    CHECK(after > 0.5f * held, "MPE: the note-off on channel 2 ends note 60 held on channel 3 (RMS %.3f, was %.3f)",
+          after, held);
+    engine.noteOffMpe(60, 3);
+    play(engine, 200 * MS);
+    CHECK(engine.voicesSounding() == 0, "MPE: note 60 still sounds after its note-off on channel 3");
+}
+
 static void testEgReleaseOff()
 {
     Engine engine;
@@ -1221,6 +1241,7 @@ int main(int argc, char **argv)
     testPolyStolenReplay();
     testAllNotesOffResetsRoundRobin();
     testCustomTuningMasterTuneOnce();
+    testMpeNoteOffChannel();
     testEgReleaseOff();
     testSustainPedal();
     testArpHostStart(0.45); // 25 ms before the next eighth note
