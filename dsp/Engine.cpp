@@ -730,7 +730,8 @@ float Engine::tuneOffsetSemis(float midiNote) const
     const int hi = std::min(127, lo + 1);
     const float frac = std::clamp(midiNote - (float)lo, 0.0f, 1.0f);
     const float c = tuningCents[lo] + (tuningCents[hi] - tuningCents[lo]) * frac;
-    return semis + (c - midiNote * 100.0f) * 0.01f;
+    // The custom table already includes the master tune.
+    return (c - midiNote * 100.0f) * 0.01f;
 }
 
 int Engine::drainMidiOut(MidiOutEvent *dst, int maxCount)
