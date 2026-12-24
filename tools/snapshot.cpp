@@ -6,8 +6,8 @@
 // scale: the editor is W x H times scale (0.75: the default window). The picture is 1:1.
 // lit: the arp latched, a parameter selected in each section, toggles on, the LFO's LEDs full, a touched control on
 // the LCD. edit: the EDIT page.
-// The tool puts back the user's files that it changes: the window size, Patches/HOSTCHECK.syx and a new
-// Documents/OpenAM-SP folder.
+// The tool puts back the user's files that it changes: the window size, Patches/HOSTCHECK.syx, a new
+// Documents/OpenAM-SP folder and the Standalone settings file.
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "WindowSize.h"
@@ -651,6 +651,46 @@ int main(int argc, char **argv)
                   && suite::LastSessionState::isPluginHelperProcessName("vst3plugintesthost")
                   && !suite::LastSessionState::isPluginHelperProcessName("reaper"),
               "auval, pluginval and the VST3 test host do not write the last session");
+    }
+    {
+        // After a crash the Standalone restores its autosave. JUCE then applies the older state from the app's settings
+        // file, and the newer autosave must win. The options match src/suite/LowLatencyStandaloneApp.cpp.
+        juce::PropertiesFile::Options app;
+        app.applicationName = "OpenAM-SP";
+        app.filenameSuffix = ".settings";
+        app.osxLibrarySubFolder = "Application Support";
+        app.folderName = "";
+        const juce::File settingsFile = app.getDefaultFile();
+        const bool settingsDirExisted = settingsFile.getParentDirectory().isDirectory();
+        juce::MemoryBlock savedSettings;
+        const bool settingsSaved = settingsFile.loadFileAsData(savedSettings);
+        const auto autosave = juce::File::getSpecialLocation(juce::File::tempDirectory)
+            .getChildFile("openam-sp-crash-test.bin");
+        juce::MemoryBlock cleanQuit, crashed;
+        {
+            SpProcessor p;
+            p.setValue(P_CUTOFF, 1000);
+            p.getStateInformation(cleanQuit);
+            p.setValue(P_CUTOFF, 3000);
+            p.getStateInformation(crashed);
+        }
+        autosave.replaceWithData(crashed.getData(), crashed.getSize());
+        settingsFile.create();
+        settingsFile.setLastModificationTime(juce::Time::getCurrentTime() - juce::RelativeTime::hours(1));
+        juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
+        {
+            SpProcessor p;
+            p.lastSessionForTesting().enableForTesting(autosave);
+            p.setStateInformation(cleanQuit.getData(), (int)cleanQuit.getSize());
+            check(p.value(P_CUTOFF) == 3000, "after a crash the Standalone keeps its newer autosave");
+        }
+        juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Undefined);
+        autosave.deleteFile();
+        settingsFile.deleteFile();
+        if (settingsSaved)
+            settingsFile.replaceWithData(savedSettings.getData(), savedSettings.getSize());
+        if (!settingsDirExisted)
+            settingsFile.getParentDirectory().deleteRecursively();
     }
     sizeFile.deleteFile();
     if (sizeSaved)
