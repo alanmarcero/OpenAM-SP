@@ -929,6 +929,7 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                     if (arpNoteOut >= 0)
                         pushMidiOut(0x80, (uint8_t)arpNoteOut, 0, done);
                     if (P[P_UNISON] == UN_OFF) {
+                        const int previous = arpVoice;
                         const int cap = effectivePolyVoices();
                         nextVoice %= cap;
                         Voice &v = voices[nextVoice];
@@ -938,13 +939,18 @@ void Engine::render(float *L, float *R, const float *ext, int n)
                         v.uniCount = 1;
                         v.groupId = 0;
                         play(v, arpNote, key.velocity, v.gate, gateMode);
+                        // In POLY a gate past 100% holds the previous step's voice only until this step starts.
+                        if (previous >= 0 && previous != arpVoice) voices[previous].gate = false;
                     }
                     if (P[P_UNISON] == UN_MONO) {
                         startMonoUnisonStack(arpNote, key.velocity, voices[0].gate, gateMode);
                         arpGroup = voices[0].groupId;
                     }
-                    if (P[P_UNISON] == UN_POLY)
+                    if (P[P_UNISON] == UN_POLY) {
+                        const uint32_t previous = arpGroup;
                         arpGroup = startPolyUnisonNote(arpNote, key.velocity, false, gateMode);
+                        releaseGroup(previous);
+                    }
                     arpNoteOut = arpNote;
                     pushMidiOut(0x90, (uint8_t)arpNote, (uint8_t)std::clamp(key.velocity, 1, 127), done);
                     arpGateOff = arpAt + 0.5 * stepBeats;

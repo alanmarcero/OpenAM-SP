@@ -703,6 +703,31 @@ static void testArpGateLegato()
           restarted, legato);
 }
 
+// POLY 8 at gate >100% with keys C-E-G, 3/4 into the sixth step.
+static int arpOverlapVoices(int unison)
+{
+    Engine engine;
+    engine.setParam(P_VOICES, 2);
+    engine.setParam(P_UNISON, unison);
+    engine.setParam(P_UNISON_VOICES, 2);
+    arpTone(engine);
+    engine.setParam(P_ARP_GATE, AG_OVER_100);
+    engine.noteOn(60, 100);
+    engine.noteOn(64, 100);
+    engine.noteOn(67, 100);
+    play(engine, 5 * STEP + 3 * STEP / 4);
+    return engine.voicesSounding();
+}
+
+static void testArpGatePolyOverlap()
+{
+    const int poly = arpOverlapVoices(UN_OFF);
+    const int polyUnison = arpOverlapVoices(UN_POLY);
+    CHECK(poly == 1 && polyUnison == 2,
+          "past 100%% in POLY each step must end: %d voices sound in POLY and %d in POLY UNISON x2, not 1 and 2", poly,
+          polyUnison);
+}
+
 static void testArpOffKeepsHeldNotes()
 {
     Engine engine;
@@ -1192,6 +1217,7 @@ int main(int argc, char **argv)
     testArpLatch();
     testArpGateHalf();
     testArpGateLegato();
+    testArpGatePolyOverlap();
     testArpOffKeepsHeldNotes();
     testUnisonMonoVoicesAndLiveChange();
     testUnisonDetuneEffect();
