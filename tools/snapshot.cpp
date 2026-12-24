@@ -721,6 +721,13 @@ int main(int argc, char **argv)
             pressPreset();
             check(stored && proc.value(P_CUTOFF) == 1000 && proc.activePatchDisplayName() == "Init Patch",
                   "PRESET plays the Init Patch for an edit of it, then the edit again");
+
+            // SP-c3: a preset load sets HPF to 0, so the compare holds the edit's HPF
+            proc.setValue(P_HPF, 1000);
+            pressPreset();
+            const bool hpfOff = proc.value(P_HPF) == 0;
+            pressPreset();
+            check(hpfOff && proc.value(P_HPF) == 1000, "PRESET plays the preset with HPF off, then the edit with its HPF");
         }
         for (int i = 0; i < params.size(); i++)
             params[i]->setValueNotifyingHost(saved[(size_t)i]);
