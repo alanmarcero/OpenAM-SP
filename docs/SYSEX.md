@@ -178,6 +178,7 @@ the choice whose listed value is the largest at or below it. Also:
 | 90 | arpeggiator on and off (0, 64) |
 | 91 | arpeggiator latch (0, 64) |
 | 102 | LFO clock source: internal, MIDI (0, 64) |
+| 103 | LFO clock division: 1/32 T to 4 WH in steps of 6 (0, 6 ... 126); it sets MOD RATE while LFO SYNC is on |
 | 123-127 | all notes off |
 
 The unit always reads CCs 1-31 as 7-bit or as 14-bit pairs (MSB on n, LSB on n + 32; addendum, SEND 14BIT).
