@@ -498,6 +498,22 @@ static void testAllNotesOffResetsRoundRobin()
           engine.envValue(1));
 }
 
+// The processor sends a custom table (.scl, .tun or MTS-ESP) in absolute cents, with the master tune in it.
+static void testCustomTuningMasterTuneOnce()
+{
+    const float masterCents = 1200.0f * std::log2(442.0f / 440.0f);
+    float cents[128];
+    for (int n = 0; n < 128; n++) cents[n] = 100.0f * (float)n + masterCents;
+    Engine engine;
+    cleanTone(engine);
+    engine.setVintageDriftScale(0.0f);
+    engine.setMicrotuning(cents, masterCents, true);
+    engine.noteOn(69, 100);
+    const float note = noteIn(play(engine, 500 * MS), 100 * MS, 500 * MS);
+    const float hz = 440.0f * std::exp2((note - 69.0f) / 12.0f);
+    CHECK(std::fabs(hz - 442.0f) < 0.05f, "A4 = 442 Hz with a custom 12-note equal table plays %.2f Hz, not 442", hz);
+}
+
 static void testEgReleaseOff()
 {
     Engine engine;
@@ -1204,6 +1220,7 @@ int main(int argc, char **argv)
     testPolyRoundRobin();
     testPolyStolenReplay();
     testAllNotesOffResetsRoundRobin();
+    testCustomTuningMasterTuneOnce();
     testEgReleaseOff();
     testSustainPedal();
     testArpHostStart(0.45); // 25 ms before the next eighth note
