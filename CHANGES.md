@@ -18,6 +18,7 @@ downloads.
 - Standalone crash recovery now checks the settings file the app writes, and validator runs no longer overwrite the last-session file.
 - Three factory preset names no longer carry a manufacturer name.
 - The Guide tab matches what the editor does, and the README lists the CLAP format.
+- In the Standalone, Rec WAV records the output and the Metronome clicks (the WAV had no audio and the Metronome was silent before).
 
 ## 0.3.3
 - Default Unison Model to `Analog (60% detune)`, add front-panel `UNISON ANALOG` button/readout with Body/Vintage presets, and remove manufacturer brand names across UI and docs.

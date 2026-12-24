@@ -964,6 +964,11 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
                 L[i] = 0.5f * (L[i] + R[i]);
         }
 
+        auto &bridge = suite::StandaloneAudioBridge::instance();
+        bridge.mixMetronomeIfEnabled(L, monoOut ? nullptr : R, sliceLen, currentSampleRate);
+        const float *tapPtrs[2] = {L, monoOut ? L : R};
+        bridge.tapAudioBlock(tapPtrs, 2, sliceLen);
+
         blkPeakL = juce::jmax(blkPeakL, safetyLimiter.peakL());
         blkPeakR = juce::jmax(blkPeakR, safetyLimiter.peakR());
         blkGrDb = juce::jmax(blkGrDb, safetyLimiter.gainReductionDb());
