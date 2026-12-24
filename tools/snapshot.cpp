@@ -646,6 +646,11 @@ int main(int argc, char **argv)
                   && p2.value(P_CUTOFF) == 1234 && p2.value(P_HPF) == 1500,
               "LastSessionState recalls preset, cutoff edit, and HPF across restart");
         stateFile.deleteFile();
+        check(suite::LastSessionState::isPluginHelperProcessName("auvaltool")
+                  && suite::LastSessionState::isPluginHelperProcessName("pluginval")
+                  && suite::LastSessionState::isPluginHelperProcessName("vst3plugintesthost")
+                  && !suite::LastSessionState::isPluginHelperProcessName("reaper"),
+              "auval, pluginval and the VST3 test host do not write the last session");
     }
     sizeFile.deleteFile();
     if (sizeSaved)
