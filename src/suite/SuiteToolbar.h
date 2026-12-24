@@ -158,6 +158,7 @@ public:
         limBtn_.onClick = [this]() {
             limiterMode_ = (limiterMode_ + 1) % 4;
             updateLimiterLabel();
+            updateThemeColors();
             if (cb_.onLimiterModeChanged) cb_.onLimiterModeChanged(limiterMode_);
         };
         lockVolBtn_.onClick = [this]() {
@@ -209,14 +210,19 @@ public:
     {
         if (std::abs(static_cast<float>(volSlider_.getValue()) - db) > 0.05f)
             volSlider_.setValue(db, juce::dontSendNotification);
-        if (limiterMode_ != limMode) {
-            limiterMode_ = std::clamp(limMode, 0, 3);
+        const int clampedMode = std::clamp(limMode, 0, 3);
+        bool themeDirty = false;
+        if (limiterMode_ != clampedMode) {
+            themeDirty = (limiterMode_ != 0) != (clampedMode != 0);
+            limiterMode_ = clampedMode;
             updateLimiterLabel();
         }
         if (masterLocked_ != locked) {
             masterLocked_ = locked;
-            updateThemeColors();
+            themeDirty = true;
         }
+        if (themeDirty)
+            updateThemeColors();
     }
 
     void setPostFxActive(bool active)

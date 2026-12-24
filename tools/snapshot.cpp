@@ -432,6 +432,41 @@ int main(int argc, char **argv)
               "Extended Settings shows no control for a setting that SP ignores");
     }
     {
+        // The LIM button must be lit only while the limiter is on: after a click, and after the host restores a mode.
+        suite::SuiteToolbar *toolbar = nullptr;
+        for (auto *c : ed->getChildren())
+            if (auto *t = dynamic_cast<suite::SuiteToolbar *>(c))
+                toolbar = t;
+        juce::TextButton *limButton = nullptr, *unlitButton = nullptr;
+        if (toolbar != nullptr)
+            for (auto *c : toolbar->getChildren())
+                if (auto *b = dynamic_cast<juce::TextButton *>(c)) {
+                    if (b->getTitle() == "Safety Limiter")
+                        limButton = b;
+                    if (b->getTitle() == "Settings")
+                        unlitButton = b;
+                }
+        bool litWhenOn = limButton != nullptr && unlitButton != nullptr;
+        if (litWhenOn) {
+            const auto &rt = proc.extendedSettings.rt;
+            const int mode = (int)rt.limiterMode;
+            auto lit = [&] {
+                return limButton->findColour(juce::TextButton::buttonColourId)
+                       != unlitButton->findColour(juce::TextButton::buttonColourId);
+            };
+            toolbar->setMasterState(rt.masterVolumeDb, 0, rt.lockMasterSection);
+            litWhenOn = !lit();
+            for (int click = 1; click <= 4; click++) {
+                limButton->onClick();
+                litWhenOn = litWhenOn && lit() == (click != 4);
+            }
+            proc.setLimiterMode(static_cast<suite::SafetyLimiter::Mode>(mode));
+            toolbar->setMasterState(rt.masterVolumeDb, mode, rt.lockMasterSection);
+            litWhenOn = litWhenOn && lit() == (mode != 0);
+        }
+        check(litWhenOn, "the LIM button is lit only while the limiter is on");
+    }
+    {
         // Every control with an ID, on both pages: "knob:<param>" dragged, "key:<param>" clicked, each must move its
         // parameter; "select:<section>:<param>" clicked, then its section's knob ("section:<section>") dragged must
         // move that parameter.
