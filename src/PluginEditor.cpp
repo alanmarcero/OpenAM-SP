@@ -1752,12 +1752,26 @@ void SpEditor::toggleBrowser()
         };
         cb.onAutoAudition = [this] { proc.triggerAuditionChord(); };
         cb.onSavePatch = [this](const juce::String &name, const juce::String &) {
-            proc.writeProgram(name.isEmpty() ? proc.activePatchDisplayName() : name, 0);
-            if (browserOverlay) browserOverlay->reload();
+            const auto cur = proc.currentProgramFile();
+            const auto selDir = browserOverlay != nullptr ? browserOverlay->selectedUserBankFolder() : juce::File();
+            const auto dir = (cur.existsAsFile() && cur.isAChildOf(SpProcessor::patchFolder()))
+                                 ? cur.getParentDirectory()
+                                 : selDir;
+            proc.writeProgram(name.isEmpty() ? proc.activePatchDisplayName() : name, -1, dir);
+            if (browserOverlay != nullptr) {
+                browserOverlay->reload();
+                browserOverlay->setCurrentPatchUri(proc.currentPatchUri(), false);
+            }
+            panel.poll();
         };
         cb.onSavePatchAs = [this](const juce::String &name, const juce::String &) {
-            proc.writeProgram(name.isEmpty() ? proc.activePatchDisplayName() : name, 0);
-            if (browserOverlay) browserOverlay->reload();
+            const auto dir = browserOverlay != nullptr ? browserOverlay->selectedUserBankFolder() : juce::File();
+            proc.writeProgram(name.isEmpty() ? proc.activePatchDisplayName() : name, -1, dir);
+            if (browserOverlay != nullptr) {
+                browserOverlay->reload();
+                browserOverlay->setCurrentPatchUri(proc.currentPatchUri(), false);
+            }
+            panel.poll();
         };
         cb.onRevertPatch = [this] { proc.revertCurrentPatch(); panel.message({}); panel.poll(); };
         cb.onInitPatch = [this] { proc.loadInitPatch(); panel.message({}); panel.poll(); };

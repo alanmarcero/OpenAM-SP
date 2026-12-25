@@ -87,8 +87,9 @@ public:
     static juce::File patchFolder();
     static juce::File bankFile();                    // the bank that WRITE adds to; not in the list
     void rescan();
-    // WRITE: saves Patches/<name>.syx and sets the slot in bankFile(). Returns the program, or -1.
-    int writeProgram(const juce::String &name, int slot);
+    // WRITE: saves <targetDir or Patches>/<name>.syx, and when slot >= 0 also updates bankFile(). Returns the program, or -1.
+    int writeProgram(const juce::String &name, int slot = -1, const juce::File &targetDir = {});
+    juce::File currentProgramFile() const;
     sp::Program currentProgram() const;
     bool edited() const;
 
