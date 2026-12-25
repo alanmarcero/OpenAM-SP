@@ -855,12 +855,17 @@ std::vector<Row> compareHeld(int preset, const Segment &s, const Take &unit, con
     };
     const auto timesOf = [drop](const Shape &shape) {
         const std::vector<double> &level = shape.level;
-        const auto top = std::max_element(level.begin(), level.begin() + shape.held);
+        const auto heldEnd = level.begin() + shape.held;
+        const double maxLevel = *std::max_element(level.begin(), heldEnd);
+        const Value silent{0, "silent"};
+        if (maxLevel < 4 * shape.floor)
+            return Times{silent, silent, silent};
+        // Pick the first crest within 5% of the maximum so two equal beat crests do not trade places.
+        const auto nearTop = std::find_if(level.begin(), heldEnd, [maxLevel](double v) { return v >= 0.95 * maxLevel; });
+        const auto crestEnd = std::adjacent_find(nearTop, heldEnd, [](double a, double b) { return b <= a; });
+        const auto top = crestEnd == heldEnd ? heldEnd - 1 : crestEnd;
         const int peakAt = (int) (top - level.begin());
         const double peak = *top;
-        const Value silent{0, "silent"};
-        if (peak < 4 * shape.floor)
-            return Times{silent, silent, silent};
 
         const Value attack{crossing(level, 0, peakAt + 1, 0.9 * peak, true) / 1000};
 
