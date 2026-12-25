@@ -200,6 +200,13 @@ void Engine::prepare(double sr)
     panic();
 }
 
+void Engine::setQualityOverride(int q)
+{
+    if (q == qualityOverride) return;
+    qualityOverride = q;
+    std::for_each(std::begin(voices), std::end(voices), [](Voice &voice) { voice.hb[0] = voice.hb[1] = HalfBand(); });
+}
+
 void Engine::setPatch(const Program &p)
 {
     for (int i = 0; i < NPATCH; i++) setParam(i, programValue(p, i));

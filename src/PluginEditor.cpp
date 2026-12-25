@@ -1876,6 +1876,7 @@ void SpEditor::toggleSettings()
         caps.showMacros = false;
         caps.showPriorityControls = false;
         caps.showAuthenticDac = false;
+        caps.hasPanelQuality = true;
         settingsOverlay = std::make_unique<suite::ExtendedSettingsDialog>(
             proc.extendedSettings, &proc.midiCc, &proc.mtsEspClient(), hw, std::move(cb), "OpenAM-SP", caps);
         addChildComponent(*settingsOverlay);
