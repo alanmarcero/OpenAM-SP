@@ -45,7 +45,7 @@ public:
     void setStereoVoiceSpread(float s) { stereoVoiceSpread = s < 0.0f ? 0.0f : (s > 1.0f ? 1.0f : s); }
     void setBendRangeOverride(int semis) { bendRangeOverride = semis < 0 ? 0 : (semis > 48 ? 48 : semis); }
     void setPolyLimitOverride(int lim) { polyLimitOverride = lim < 0 ? 0 : (lim > MAX_VOICES ? MAX_VOICES : lim); }
-    void setQualityOverride(int q) { qualityOverride = q; } // -1 = APVTS, 0 = 1x, 1 = 2x, 2 = 4x
+    void setQualityOverride(int q); // -1 = APVTS, 0 = 1x, 1 = 2x, 2 = 4x
     void setMicrotuning(const float *cents128, float masterCents, bool custom);
 
     struct MidiOutEvent {
