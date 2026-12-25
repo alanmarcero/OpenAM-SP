@@ -4,6 +4,9 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.8
+- Pick the first peak crest within 5% of the maximum in OpenAmSpCompare decay checks so equal oscillator beat crests remain stable across resampled takes.
+
 ## 0.3.7
 - Include `<iterator>` in `dsp/Engine.cpp` so GCC 15 resolves `std::begin` and `std::end` on fixed voice arrays.
 
