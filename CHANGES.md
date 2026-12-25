@@ -4,6 +4,11 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.6
+- Realtime Quality in Extended Settings defaults to Auto (Panel Quality), so the panel QUALITY button controls oversampling unless 1x, 2x or 4x is chosen as an override.
+- Save and Save As in the patch browser write a patch file in the selected user bank folder instead of overwriting slot 00 of OpenAM-SP bank.syx.
+- Locking a parameter and changing another patch leaves the dirty dot clear until an unlocked parameter moves, and PRESET compare keeps both locked values and the compare snapshot.
+
 ## 0.3.5
 - After an edit of the Init Patch, or of a patch opened from another bank in the browser, PRESET plays that patch for the compare. Before, it played and named a bank preset. In a restored session, Revert in the browser goes back to the bank preset.
 - The README places the ANALOG unison button on the EDIT page, where it is.
