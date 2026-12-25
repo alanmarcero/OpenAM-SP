@@ -278,9 +278,12 @@ bool SpProcessor::edited() const
     if (program < 0 || program >= programCount())
         return false;
     const Program &s = activeDisplayNameOverride.isNotEmpty() ? cleanProgram : programs[(size_t)program].prog;
-    for (int i = 0; i < NPATCH; i++)
-        if (value(i) != programValue(s, i))
+    int i = 0;
+    while (i < NPATCH) {
+        if (!midiCc.isLocked(params[i]->paramID) && value(i) != programValue(s, i))
             return true;
+        ++i;
+    }
     return false;
 }
 
