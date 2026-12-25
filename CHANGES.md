@@ -4,6 +4,9 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.7
+- Include `<iterator>` in `dsp/Engine.cpp` so GCC 15 resolves `std::begin` and `std::end` on fixed voice arrays.
+
 ## 0.3.6
 - Realtime Quality in Extended Settings defaults to Auto (Panel Quality), so the panel QUALITY button controls oversampling unless 1x, 2x or 4x is chosen as an override.
 - Save and Save As in the patch browser write a patch file in the selected user bank folder instead of overwriting slot 00 of OpenAM-SP bank.syx.
