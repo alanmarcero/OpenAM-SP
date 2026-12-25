@@ -1392,9 +1392,14 @@ void Panel::buildFront()
             // compare: the stored preset, then the edit again
             press = [this] {
                 if (!held.empty()) {
-                    for (int i = 0; i < NPATCH; i++)
-                        proc.setValue(i, held[(size_t)i]);
-                    proc.setValue(P_HPF, held.back());
+                    int i = 0;
+                    while (i < NPATCH) {
+                        if (!proc.midiCc.isLocked(params[i]->paramID))
+                            proc.setValue(i, held[(size_t)i]);
+                        ++i;
+                    }
+                    if (!proc.midiCc.isLocked(params[P_HPF]->paramID))
+                        proc.setValue(P_HPF, held.back());
                     held.clear();
                     return;
                 }

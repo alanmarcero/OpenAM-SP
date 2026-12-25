@@ -729,6 +729,27 @@ int main(int argc, char **argv)
             pressPreset();
             check(hpfOff && proc.value(P_HPF) == 1000, "PRESET plays the preset with HPF off, then the edit with its HPF");
 
+            // SP-c7: a locked parameter stays locked across revert without marking the preset edited or wiping PRESET compare.
+            proc.setCurrentProgram(5);
+            const int storedCut5 = proc.value(P_CUTOFF);
+            const int storedRes5 = proc.value(P_RESONANCE);
+            const int lockedRes = storedRes5 > 2000 ? 600 : 3200;
+            proc.setValue(P_RESONANCE, lockedRes);
+            proc.midiCc.setLocked(proc.param(P_RESONANCE)->paramID, true);
+            proc.revertCurrentPatch();
+            const bool cleanWithLock = !proc.edited() && proc.value(P_RESONANCE) == lockedRes;
+            proc.setValue(P_CUTOFF, 1111);
+            pressPreset();
+            const bool revertedWithLock = !proc.edited() && proc.value(P_CUTOFF) == storedCut5
+                                       && proc.value(P_RESONANCE) == lockedRes;
+            pressPreset();
+            const bool restoredWithLock = proc.edited() && proc.value(P_CUTOFF) == 1111
+                                       && proc.value(P_RESONANCE) == lockedRes;
+            proc.midiCc.setLocked(proc.param(P_RESONANCE)->paramID, false);
+            proc.revertCurrentPatch();
+            check(cleanWithLock && revertedWithLock && restoredWithLock && !proc.edited(),
+                  "locked parameters keep their override without leaving edited() stuck or clearing PRESET compare");
+
             // SP-c4: Browser Save / Save As (slot -1) writes Patches/<Bank>/<name>.syx without overwriting slot 00 of OpenAM-SP bank.syx.
             const auto bf = SpProcessor::bankFile();
             const bool bfExisted = bf.existsAsFile();
