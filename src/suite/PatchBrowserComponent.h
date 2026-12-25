@@ -339,6 +339,12 @@ public:
         resized();
     }
 
+    juce::File selectedUserBankFolder() const noexcept
+    {
+        const auto *b = selectedUserBank();
+        return (b != nullptr && b->folderPath.isDirectory()) ? b->folderPath : juce::File();
+    }
+
     void setCurrentPatchUri(const juce::String &uri, bool dirty)
     {
         currentUri_ = uri;

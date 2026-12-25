@@ -284,6 +284,13 @@ bool SpProcessor::edited() const
     return false;
 }
 
+juce::File SpProcessor::currentProgramFile() const
+{
+    if (activeDisplayNameOverride.isNotEmpty() || program < 0 || program >= programCount())
+        return {};
+    return programs[(size_t)program].file;
+}
+
 juce::File SpProcessor::patchFolder() { return pdlg::docsOrAppData().getChildFile("OpenAM-SP").getChildFile("Patches"); }
 juce::File SpProcessor::bankFile()
 {
@@ -364,10 +371,10 @@ void SpProcessor::rescan()
     updateHostDisplay(ChangeDetails().withProgramChanged(true));
 }
 
-int SpProcessor::writeProgram(const juce::String &name, int slot)
+int SpProcessor::writeProgram(const juce::String &name, int slot, const juce::File &targetDir)
 {
     const auto clean = juce::File::createLegalFileName(name.trim()).substring(0, SP_NAME_LEN);
-    if (clean.isEmpty() || slot < 0 || slot >= SP_BANK_PRESETS)
+    if (clean.isEmpty() || slot < -1 || slot >= SP_BANK_PRESETS)
         return -1;
     Program p = currentProgram();
     sp_set_name(&p.raw, clean.toRawUTF8());
@@ -375,35 +382,43 @@ int SpProcessor::writeProgram(const juce::String &name, int slot)
     auto single = std::make_unique<sp_dump_t>();
     sp_single(single.get(), &p.raw, slot, from.model, from.version);
     std::vector<uint8_t> bytes(SP_BANK_SIZE);
-    const auto folder = patchFolder();
+    const auto folder = (targetDir != juce::File()) ? targetDir : patchFolder();
     folder.createDirectory();
     const auto file = folder.getChildFile(clean + ".syx");
     size_t len = sp_write(single.get(), bytes.data(), bytes.size());
     if (len == 0 || !file.replaceWithData(bytes.data(), len))
         return -1;
 
-    // The bank: the last one written or received, else the factory bank.
-    auto bank = std::make_unique<sp_dump_t>();
-    juce::MemoryBlock old;
-    const auto bf = bankFile();
-    if (!bf.loadFileAsData(old) || sp_parse((const uint8_t *)old.getData(), old.getSize(), bank.get()) != SP_BANK)
-        *bank = factoryDump();
-    bank->preset[slot] = single->preset[0];
-    len = sp_write(bank.get(), bytes.data(), bytes.size());
-    bf.getParentDirectory().createDirectory();
-    if (len == 0 || !bf.replaceWithData(bytes.data(), len))
-        return -1;
+    if (slot >= 0) {
+        // The bank: the last one written or received, else the factory bank.
+        auto bank = std::make_unique<sp_dump_t>();
+        juce::MemoryBlock old;
+        const auto bf = bankFile();
+        if (!bf.loadFileAsData(old) || sp_parse((const uint8_t *)old.getData(), old.getSize(), bank.get()) != SP_BANK)
+            *bank = factoryDump();
+        bank->preset[slot] = single->preset[0];
+        len = sp_write(bank.get(), bytes.data(), bytes.size());
+        bf.getParentDirectory().createDirectory();
+        if (len == 0 || !bf.replaceWithData(bytes.data(), len))
+            return -1;
+    }
 
+    activeDisplayNameOverride.clear();
+    activePatchUriOverride.clear();
     live = Program{single->preset[0]};
     cleanProgram = live;
     loadPrograms();
-    for (int i = 0; i < programCount(); i++)
+    int i = 0;
+    while (i < programCount()) {
         if (programs[(size_t)i].file == file) {
             program = i;
+            patchChangeSeq.fetch_add(1, std::memory_order_release);
             updateHostDisplay(ChangeDetails().withProgramChanged(true).withNonParameterStateChanged(true));
             lastSession.markDirty();
             return program;
         }
+        ++i;
+    }
     return -1;
 }
 

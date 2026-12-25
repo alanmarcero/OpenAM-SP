@@ -729,6 +729,39 @@ int main(int argc, char **argv)
             pressPreset();
             check(hpfOff && proc.value(P_HPF) == 1000, "PRESET plays the preset with HPF off, then the edit with its HPF");
 
+            // SP-c4: Browser Save / Save As (slot -1) writes Patches/<Bank>/<name>.syx without overwriting slot 00 of OpenAM-SP bank.syx.
+            const auto bf = SpProcessor::bankFile();
+            const bool bfExisted = bf.existsAsFile();
+            juce::MemoryBlock savedBf;
+            if (bfExisted)
+                bf.loadFileAsData(savedBf);
+            proc.setCurrentProgram(0);
+            proc.writeProgram("SLOTZERO", 0);
+            proc.setCurrentProgram(5);
+            proc.setValue(P_CUTOFF, 1234);
+            const auto subBankDir = SpProcessor::patchFolder().getChildFile("TestUserBank");
+            const int savedIdx = proc.writeProgram("BROWSERSAVE", -1, subBankDir);
+            juce::MemoryBlock afterBf;
+            auto parsedBank = std::make_unique<sp_dump_t>();
+            const bool bankOk = bf.loadFileAsData(afterBf)
+                             && sp_parse((const uint8_t *)afterBf.getData(), afterBf.getSize(), parsedBank.get()) == SP_BANK;
+            char rawSlot0[SP_NAME_LEN + 1] = {};
+            if (bankOk)
+                sp_name(&parsedBank->preset[0], rawSlot0);
+            const juce::String slot0Name = juce::String(rawSlot0).trim();
+            const auto savedUserFile = subBankDir.getChildFile("BROWSERSAVE.syx");
+            check(savedIdx >= SP_BANK_PRESETS && savedUserFile.existsAsFile() && !proc.edited()
+                      && proc.activePatchDisplayName().trim() == "BROWSERSAVE" && slot0Name == "SLOTZERO",
+                  "Browser save writes user .syx in target bank folder without overwriting slot 00 of OpenAM-SP bank.syx");
+            savedUserFile.deleteFile();
+            subBankDir.deleteRecursively();
+            SpProcessor::patchFolder().getChildFile("SLOTZERO.syx").deleteFile();
+            if (bfExisted)
+                bf.replaceWithData(savedBf.getData(), savedBf.getSize());
+            if (!bfExisted)
+                bf.deleteFile();
+            proc.rescan();
+
             // SUITE-005: default realtimeQuality (-1) follows panel QUALITY, overrides force 1x/2x/4x, and v1 XML migrates 1 -> -1.
             juce::XmlElement v1("OpenAMExtendedSettings");
             v1.setAttribute("version", 1);
