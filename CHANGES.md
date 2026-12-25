@@ -4,6 +4,12 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.5
+- After an edit of the Init Patch, or of a patch opened from another bank in the browser, PRESET plays that patch for the compare. Before, it played and named a bank preset. In a restored session, Revert in the browser goes back to the bank preset.
+- The README places the ANALOG unison button on the EDIT page, where it is.
+- A PRESET compare keeps the edit's HPF. Before, HPF stayed at 0 when the edit came back.
+- Right-click and Alt-click on a toolbar button or the master volume do nothing. Before, they ran the button, moved the volume to the pointer or reset it to 0 dB.
+
 ## 0.3.4
 - Receive CC 103 for the LFO clock division, as the OS 3.1 CC chart lists it.
 - With Arp Gate over 100% in POLY and POLY UNISON, each step now holds only until the next step starts, so earlier voices no longer stay gated.
