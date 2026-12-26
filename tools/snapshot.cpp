@@ -49,6 +49,8 @@ int main(int argc, char **argv)
         prog = std::atoi(argv[3]);
     const juce::StringArray words(argv + std::min(argc, 4), std::max(0, argc - 4));
     const bool lit = words.contains("lit"), editPage = words.contains("edit");
+    const bool shotOnly = words.contains("shot"), showBrowser = words.contains("browser"),
+               showSettings = words.contains("settings");
     SpProcessor proc;
     proc.setCurrentProgram(prog);
     proc.uiScale = 1.0f;
@@ -68,6 +70,7 @@ int main(int argc, char **argv)
         juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
     };
 
+    if (!shotOnly) {
     {
         // with a device manager, the bridge acts as in the Standalone
         auto &bridge = suite::StandaloneAudioBridge::instance();
@@ -405,12 +408,14 @@ int main(int argc, char **argv)
         block({});
         check(arpNotesOut > 0, "arpeggiator emits MIDI Note-On events on plugin MIDI output");
     }
+    } // !shotOnly
     proc.setCurrentProgram(prog);
 
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
     ed->setSize((int)std::lround(SpPanel::W * scale),
                 (int)std::lround(SpPanel::H * scale) + SpEditor::kToolbarH + SpEditor::kHoverBarH);
     auto *panel = &dynamic_cast<SpPanel &>(*ed->getChildComponent(0));
+    if (!shotOnly) {
     {
         const int last = proc.programCount() - 1;
         proc.setCurrentProgram(0);
@@ -774,9 +779,32 @@ int main(int argc, char **argv)
             check(savedIdx >= SP_BANK_PRESETS && savedUserFile.existsAsFile() && !proc.edited()
                       && proc.activePatchDisplayName().trim() == "BROWSERSAVE" && slot0Name == "SLOTZERO",
                   "Browser save writes user .syx in target bank folder without overwriting slot 00 of OpenAM-SP bank.syx");
+            // SP-c5: writeProgram clears activeDisplayNameOverride so after WRITE (with slot >= 0) LCD and toolbar show the written name.
+            proc.setCurrentProgram(2);
+            proc.copyPatchToClipboard();
+            proc.setCurrentProgram(5);
+            proc.pastePatchFromClipboard();
+            const bool hadOverrideBeforeWrite = proc.activePatchDisplayName().trim() != "WRITTEN05";
+            const int writtenSlotIdx = proc.writeProgram("WRITTEN05", 5);
+            panel->message({});
+            panel->poll();
+            if (auto *spEdTmp = dynamic_cast<SpEditor *>(ed.get()))
+                ((juce::Timer *)spEdTmp)->timerCallback();
+            juce::String tbWrittenText;
+            for (auto *c : ed->getChildren())
+                if (dynamic_cast<suite::SuiteToolbar *>(c) != nullptr)
+                    for (auto *k : c->getChildren())
+                        if (auto *b = dynamic_cast<juce::Button *>(k); b != nullptr && b->getTitle() == "Patch Browser")
+                            tbWrittenText = b->getButtonText();
+            check(hadOverrideBeforeWrite && writtenSlotIdx >= SP_BANK_PRESETS
+                      && proc.activePatchDisplayName().trim() == "WRITTEN05"
+                      && panel->lcdLine(0).trim() == "WRITTEN05"
+                      && tbWrittenText.contains("WRITTEN05"),
+                  "writeProgram clears activeDisplayNameOverride so LCD and SuiteToolbar immediately display the written patch name");
             savedUserFile.deleteFile();
             subBankDir.deleteRecursively();
             SpProcessor::patchFolder().getChildFile("SLOTZERO.syx").deleteFile();
+            SpProcessor::patchFolder().getChildFile("WRITTEN05.syx").deleteFile();
             if (bfExisted)
                 bf.replaceWithData(savedBf.getData(), savedBf.getSize());
             if (!bfExisted)
@@ -882,15 +910,109 @@ int main(int argc, char **argv)
             }
             check(abCopyW >= 42 && tw != nullptr && tb != nullptr && tw->getTipFor(*tb->getChildComponent(0)).isNotEmpty(),
                   "SuiteToolbar A>B button is >= 42 px wide and exposes tooltips");
+
+            // Wave 2: off-bounds keybed drag releases note immediately, secondary right-click mouseUp preserves held
+            // left-click note & pitch bend, hiding keyboard mid-drag resets pitch bend, locked controls ignore direct drag,
+            // and Cmd+Z does not mutate synth undo stack while Patch Browser overlay is open.
+            auto *spEd = dynamic_cast<SpEditor *>(ed.get());
+            auto *pw = panel->findChildWithID("wheel:pitch");
+            auto *kb = panel->findChildWithID("keyboard:phatty");
+            panel->showPage(SpPanel::EDIT);
+            auto *cutKnob = panel->findChildWithID("knob:cutoff");
+            if (spEd != nullptr && pw != nullptr && kb != nullptr && cutKnob != nullptr) {
+                const auto t = juce::Time::getCurrentTime();
+                const juce::ModifierKeys rightMods(juce::ModifierKeys::rightButtonModifier);
+                const juce::Point<float> keyPt((float)kb->getWidth() * 0.42f, (float)kb->getHeight() * 0.82f);
+                kb->mouseDown(juce::MouseEvent(src, keyPt, left, 0.0f, 0, 0, 0, 0, kb, kb, t, keyPt, t, 1, false));
+                int heldNote = -1;
+                for (int n = 36; n <= 72; ++n)
+                    if (proc.keyboardState.isNoteOn(1, n))
+                        heldNote = n;
+                kb->mouseDown(juce::MouseEvent(src, keyPt, rightMods, 0.0f, 0, 0, 0, 0, kb, kb, t, keyPt, t, 1, false));
+                kb->mouseUp(juce::MouseEvent(src, keyPt, rightMods, 0.0f, 0, 0, 0, 0, kb, kb, t, keyPt, t, 1, false));
+                const bool rightUpKeptNote = heldNote >= 0 && proc.keyboardState.isNoteOn(1, heldNote);
+                kb->mouseDrag(juce::MouseEvent(src, {-20.0f, -20.0f}, left, 0.0f, 0, 0, 0, 0, kb, kb, t, keyPt, t, 1, true));
+                const bool offBoundsReleased = heldNote >= 0 && !proc.keyboardState.isNoteOn(1, heldNote);
+                kb->mouseUp(juce::MouseEvent(src, {-20.0f, -20.0f}, left, 0.0f, 0, 0, 0, 0, kb, kb, t, keyPt, t, 1, false));
+
+                const auto pwMid = pw->getLocalBounds().getCentre().toFloat();
+                pw->mouseDown(juce::MouseEvent(src, pwMid, left, 0.0f, 0, 0, 0, 0, pw, pw, t, pwMid, t, 1, false));
+                pw->mouseDrag(juce::MouseEvent(src, pwMid.translated(0.0f, -55.0f), left, 0.0f, 0, 0, 0, 0, pw, pw, t, pwMid, t, 1, true));
+                pw->mouseUp(juce::MouseEvent(src, pwMid.translated(0.0f, -55.0f), rightMods, 0.0f, 0, 0, 0, 0, pw, pw, t, pwMid, t, 1, false));
+                const bool rightUpKeptBend = proc.pitchBendNow.load() > 0.25f;
+                spEd->applyKeyboardVisible(false);
+                const bool hideSnappedBend = std::abs(proc.pitchBendNow.load()) < 0.01f && !pw->isVisible() && !kb->isVisible();
+                spEd->applyKeyboardVisible(true);
+
+                proc.setValue(P_CUTOFF, 1900);
+                proc.midiCc.setLocked("cutoff", true);
+                const auto cutMid = cutKnob->getLocalBounds().getCentre().toFloat();
+                cutKnob->mouseDown(juce::MouseEvent(src, cutMid, left, 0.0f, 0, 0, 0, 0, cutKnob, cutKnob, t, cutMid, t, 1, false));
+                cutKnob->mouseDrag(juce::MouseEvent(src, cutMid.translated(0.0f, -70.0f), left, 0.0f, 0, 0, 0, 0, cutKnob, cutKnob, t, cutMid, t, 1, true));
+                cutKnob->mouseUp(juce::MouseEvent(src, cutMid, left, 0.0f, 0, 0, 0, 0, cutKnob, cutKnob, t, cutMid, t, 1, false));
+                const bool lockHeldUi = proc.value(P_CUTOFF) == 1900;
+                proc.midiCc.setLocked("cutoff", false);
+
+                spEd->toggleBrowser();
+                const bool blockedInOverlay = !spEd->keyPressed(juce::KeyPress('z', juce::ModifierKeys::commandModifier, 0));
+                spEd->toggleBrowser();
+
+                check(rightUpKeptNote && offBoundsReleased && rightUpKeptBend && hideSnappedBend && lockHeldUi && blockedInOverlay,
+                      "Keybed off-bounds drag releases note, secondary right-click mouseUp preserves drag, hiding keyboard resets bend, locked knob ignores drag, and overlay blocks Cmd+Z");
+
+                // Reset to Default clears active MIDI CC override (both mapped CC and built-in chart CCFollow) even when host parameter already equals getDefaultValue().
+                if (auto *cutParam = proc.param(P_CUTOFF)) {
+                    proc.loadInitPatch();
+                    cutParam->setValueNotifyingHost(cutParam->getDefaultValue());
+                    proc.midiCc.assignCc("cutoff", 74);
+                    juce::MidiBuffer ccBuf;
+                    ccBuf.addEvent(juce::MidiMessage::controllerEvent(1, 74, 0), 0);
+                    block(ccBuf);
+                    const bool mappedOverrode = (proc.value(P_CUTOFF) == 0)
+                                             && std::abs(cutParam->getValue() - cutParam->getDefaultValue()) < 1e-5f;
+                    proc.midiCc.resetParamToDefault("cutoff");
+                    block({});
+                    const bool mappedCleared = (proc.value(P_CUTOFF) == PARAMS[P_CUTOFF].def);
+                    proc.midiCc.assignCc("cutoff", -1);
+
+                    // Built-in chart CC 19 (Cutoff MSB) sets ccFollow while host param is still at default before timer tick.
+                    juce::MidiBuffer chartBuf;
+                    chartBuf.addEvent(juce::MidiMessage::controllerEvent(1, 19, 0), 0);
+                    block(chartBuf);
+                    const bool hostStillDef = std::abs(cutParam->getValue() - cutParam->getDefaultValue()) < 1e-5f;
+                    proc.midiCc.resetParamToDefault("cutoff");
+                    ((juce::Timer *)&proc)->timerCallback();
+                    block({});
+                    const bool chartCleared = (proc.value(P_CUTOFF) == PARAMS[P_CUTOFF].def);
+                    check(mappedOverrode && mappedCleared && hostStillDef && chartCleared,
+                          "Reset to Default clears active mapped CC and chart CC overrides even when host parameter already equals default");
+                }
+
+                // All-parameter getText -> getValueForText round-trip across min, default, mid, and max.
+                int badRoundTrip = 0;
+                for (auto *ap : proc.getParameters()) {
+                    auto *rp = dynamic_cast<juce::RangedAudioParameter *>(ap);
+                    if (rp == nullptr)
+                        continue;
+                    for (const float norm : {0.0f, rp->getDefaultValue(), 0.5f, 1.0f}) {
+                        const auto txt = rp->getText(norm, 64);
+                        const float parsed = rp->getValueForText(txt);
+                        if (!std::isfinite(parsed) || rp->getText(juce::jlimit(0.0f, 1.0f, parsed), 64) != txt)
+                            ++badRoundTrip;
+                    }
+                }
+                check(badRoundTrip == 0, "Every parameter round-trips getText(norm) through getValueForText()");
+            }
+            panel->showPage(SpPanel::FRONT);
         }
         for (int i = 0; i < params.size(); i++)
             params[i]->setValueNotifyingHost(saved[(size_t)i]);
         std::copy(savedSelection, savedSelection + 4, panel->selected);
     }
+    } // !shotOnly
     proc.setCurrentProgram(prog);
     panel->message({});                              // the LCD shows the preset, not the last control driven
-    if (editPage)
-        panel->showPage(SpPanel::EDIT);
+    panel->showPage(editPage ? SpPanel::EDIT : SpPanel::FRONT);
     if (lit) {
         panel->poll();
         ed->createComponentSnapshot(ed->getLocalBounds());   // the slow art first: a touched control leaves the LCD soon
@@ -912,6 +1034,14 @@ int main(int argc, char **argv)
         panel->touch(P_CUTOFF);
     }
     panel->poll();
+    proc.cpuLoadNow.store(0.0f);
+    if (auto *spEd = dynamic_cast<SpEditor *>(ed.get())) {
+        if (showBrowser)
+            spEd->toggleBrowser();
+        if (showSettings)
+            spEd->toggleSettings();
+        ((juce::Timer *)spEd)->timerCallback();
+    }
     auto img = ed->createComponentSnapshot(ed->getLocalBounds());
     juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
     f.deleteFile();
@@ -922,6 +1052,7 @@ int main(int argc, char **argv)
     std::printf("wrote %s (%d x %d, scale %.2f%s%s)\n", f.getFullPathName().toRawUTF8(), img.getWidth(), img.getHeight(), scale,
                 lit ? ", lit" : "", editPage ? ", EDIT" : "");
     ed.reset();
+    if (!shotOnly) {
     {
         const auto stateFile = juce::File::getSpecialLocation(juce::File::tempDirectory)
             .getChildFile("openam-sp-last-session-test.bin");
@@ -985,6 +1116,7 @@ int main(int argc, char **argv)
         if (!settingsDirExisted)
             settingsFile.getParentDirectory().deleteRecursively();
     }
+    } // !shotOnly
     sizeFile.deleteFile();
     if (sizeSaved)
         sizeFile.replaceWithText(savedSize);

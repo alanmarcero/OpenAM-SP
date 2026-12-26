@@ -123,6 +123,7 @@ public:
     void copyPatchToClipboard();
     bool pastePatchFromClipboard();
     void triggerAuditionChord();
+    void stopAuditionChord();
     void captureUndoSnapshot(const juce::String &tag = {});
     bool performUndo();
     bool performRedo();
@@ -219,6 +220,7 @@ private:
     suite::PostFxRack postFxRack;
     std::atomic<bool> clearClipPending{false};
     std::atomic<bool> auditionPending{false};
+    std::atomic<bool> stopAuditionPending{false};
     int auditionSamplesLeft = 0;
     bool auditionActive = false;
     bool bypassed = false;

@@ -46,6 +46,8 @@ public:
     void run(int result);
     void writeDialog();
     void poll();                                     // every part up to date (the timer does it 30 times a second)
+    void setKeyboardDeckVisible(bool visible);
+    void cancelPerformanceDrag();
 
     int page = FRONT;
     int selected[4] = {sp::P_MOD_RATE, sp::P_OSC1_WAVE, sp::P_CUTOFF, sp::P_VOL_A};   // what each FRONT knob edits
@@ -95,15 +97,15 @@ public:
     bool keyPressed(const juce::KeyPress &key) override;
     bool isInterestedInFileDrag(const juce::StringArray &files) override;
     void filesDropped(const juce::StringArray &files, int x, int y) override;
+    void applyKeyboardVisible(bool visible);
+    void toggleBrowser();
+    void toggleSettings();
 
 private:
     void timerCallback() override;
     void applyZoomScale(float scale);
-    void applyKeyboardVisible(bool visible);
     void applyTheme(suite::UiTheme theme);
     void updateHoverBarFromMouse();
-    void toggleBrowser();
-    void toggleSettings();
 
     struct EditorTooltipWindow final : juce::TooltipWindow
     {

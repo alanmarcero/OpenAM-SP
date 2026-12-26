@@ -100,17 +100,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout SpProcessor::createLayout()
     auto globalGroup = std::make_unique<juce::AudioProcessorParameterGroup>("global", "Global", " | ");
     for (int p = 0; p < NPARAM; p++) {
         const ParamDef &d = PARAMS[p];
+        auto fmt = [p](int v) {
+            char t[32];
+            paramText(p, v, t, sizeof t);
+            return juce::String(t);
+        };
         auto param = std::make_unique<juce::AudioParameterInt>(
             juce::ParameterID{d.id, 1}, d.name, d.lo, d.hi, d.def,
-            juce::AudioParameterIntAttributes().withStringFromValueFunction([p](int v, int) {
-                char t[32];
-                paramText(p, v, t, sizeof t);
-                return juce::String(t);
-            }));
-        if (p < NPATCH)
-            patchGroup->addChild(std::move(param));
-        else
-            globalGroup->addChild(std::move(param));
+            juce::AudioParameterIntAttributes()
+                .withStringFromValueFunction([fmt](int v, int) { return fmt(v); })
+                .withValueFromStringFunction([lo = d.lo, hi = d.hi, def = d.def, fmt](const juce::String &s) {
+                    return MidiCcMapping::parseFormattedIntParam(lo, hi, def, fmt, s);
+                }));
+        (p < NPATCH ? patchGroup : globalGroup)->addChild(std::move(param));
     }
     globalGroup->addChild(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID{"volume", 1}, "Volume", juce::NormalisableRange<float>(0.0f, 1.0f), 0.7f,
@@ -152,6 +154,25 @@ SpProcessor::SpProcessor()
     volumeParam = apvts.getParameter("volume");
     volumeRaw = apvts.getRawParameterValue("volume");
     ccVolumeEntry = midiCc.findEntry(volumeRaw);
+    midiCc.setOverrideClearedHook([](void *ctx, const juce::RangedAudioParameter *param) noexcept {
+        auto *self = static_cast<SpProcessor *>(ctx);
+        if (param == nullptr) {
+            for (auto &f : self->ccFollow)
+                f.store(-1, std::memory_order_relaxed);
+            self->ccVolume.store(-1.0f, std::memory_order_relaxed);
+            return;
+        }
+        if (param == self->volumeParam) {
+            self->ccVolume.store(-1.0f, std::memory_order_relaxed);
+            return;
+        }
+        for (int p = 0; p < NPARAM; ++p) {
+            if (self->params[p] == param) {
+                self->ccFollow[(size_t)p].store(-1, std::memory_order_relaxed);
+                return;
+            }
+        }
+    }, this);
     if (wrapperType != wrapperType_Undefined)
         patchBank.loadDatabase();
     loadPrograms();
@@ -592,6 +613,12 @@ bool SpProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 void SpProcessor::reset()
 {
     engine.panic();
+    engine.bend(0.0f);
+    pitchBendNow.store(0.0f, std::memory_order_relaxed);
+    auditionPending.store(false, std::memory_order_relaxed);
+    stopAuditionPending.store(false, std::memory_order_relaxed);
+    auditionActive = false;
+    auditionSamplesLeft = 0;
     keyboardState.reset();
     safetyLimiter.reset();
     postFxRack.reset();
@@ -882,9 +909,25 @@ void SpProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     sendParams();
     if (panicNow.exchange(false)) {
         engine.panic();
+        engine.bend(0.0f);
+        pitchBendNow.store(0.0f, std::memory_order_relaxed);
+        auditionPending.store(false, std::memory_order_relaxed);
+        stopAuditionPending.store(false, std::memory_order_relaxed);
+        auditionActive = false;
+        auditionSamplesLeft = 0;
         safetyLimiter.reset();
         postFxRack.reset();
         keyboardState.reset();
+    }
+    if (stopAuditionPending.exchange(false, std::memory_order_acq_rel)) {
+        auditionPending.store(false, std::memory_order_relaxed);
+        if (auditionActive) {
+            engine.noteOff(48);
+            engine.noteOff(55);
+            engine.noteOff(60);
+            auditionActive = false;
+        }
+        auditionSamplesLeft = 0;
     }
     if (auditionPending.exchange(false, std::memory_order_acq_rel)) {
         if (auditionActive) {
@@ -1444,7 +1487,14 @@ bool SpProcessor::pastePatchFromClipboard()
 
 void SpProcessor::triggerAuditionChord()
 {
+    stopAuditionPending.store(false, std::memory_order_relaxed);
     auditionPending.store(true, std::memory_order_release);
+}
+
+void SpProcessor::stopAuditionChord()
+{
+    auditionPending.store(false, std::memory_order_relaxed);
+    stopAuditionPending.store(true, std::memory_order_release);
 }
 
 juce::MemoryBlock SpProcessor::captureFullStateBlob() const
