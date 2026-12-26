@@ -4,6 +4,11 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.9
+- Pasting a patch from the clipboard updates the compare baseline and clears MIDI CC overrides, and writing a program updates the LCD and toolbar name immediately.
+- Fixed Drag MIDI pattern export BPM, widened the `A>B` toolbar button, and refreshed Extended Settings and overlay themes live.
+- Direct value entry pre-fills and parses formatted parameter values across all 66 integer and dB parameters, and resetting to default clears active MIDI CC overrides.
+
 ## 0.3.8
 - Pick the first peak crest within 5% of the maximum in OpenAmSpCompare decay checks so equal oscillator beat crests remain stable across resampled takes.
 
