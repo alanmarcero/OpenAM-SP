@@ -114,11 +114,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout SpProcessor::createLayout()
     }
     globalGroup->addChild(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID{"volume", 1}, "Volume", juce::NormalisableRange<float>(0.0f, 1.0f), 0.7f,
-        juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) {
-            if (v <= 0.0001f)
-                return juce::String("-inf");
-            return juce::String(20.0f * std::log10(v * v * 2.0f), 1) + " dB";
-        })));
+        juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction([](float v, int) {
+                if (v <= 0.0001f)
+                    return juce::String("-inf");
+                const float db = 20.0f * std::log10(v * v * 2.0f);
+                return juce::String(std::abs(db) < 0.05f ? 0.0f : db, 1) + " dB";
+            })
+            .withValueFromStringFunction([](const juce::String &s) {
+                const auto t = s.trim();
+                if (t.startsWithIgnoreCase("-inf"))
+                    return 0.0f;
+                const double db = static_cast<double>(t.getFloatValue());
+                if (db <= -140.0)
+                    return 0.0f;
+                return juce::jlimit(0.0f, 1.0f, static_cast<float>(std::sqrt(0.5 * std::pow(10.0, db / 20.0))));
+            })));
     layout.add(std::move(patchGroup));
     layout.add(std::move(globalGroup));
     return layout;
@@ -581,6 +592,7 @@ bool SpProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 void SpProcessor::reset()
 {
     engine.panic();
+    keyboardState.reset();
     safetyLimiter.reset();
     postFxRack.reset();
     masterGainRamp.snap();
@@ -755,6 +767,7 @@ void SpProcessor::handleMidi(const juce::MidiMessage &m)
     const int cc = m.getControllerNumber(), v = m.getControllerValue();
     if (cc == 120) {
         engine.panic();
+        keyboardState.reset();
         safetyLimiter.reset();
         postFxRack.reset();
         return;
@@ -1417,10 +1430,11 @@ bool SpProcessor::pastePatchFromClipboard()
     Program p;
     std::memcpy(p.raw.b, mb.getData(), SP_PRESET_SIZE);
     const auto pastedName = presetName(p.raw);
-    if (pastedName.isNotEmpty())
-        activeDisplayNameOverride = pastedName;
+    midiCc.clearPerformance();
+    activeDisplayNameOverride = pastedName.isNotEmpty() ? pastedName : juce::String("Pasted Patch");
     activePatchUriOverride.clear();
     applyProgram(p, true);
+    cleanProgram = currentProgram();
     patchChangeSeq.fetch_add(1, std::memory_order_release);
     captureUndoSnapshot();
     updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
@@ -1524,7 +1538,7 @@ juce::File SpProcessor::writeCapturedWavTemp()
         out.setSample(1, i, captureRing.getSample(1, rp));
         if (++rp >= ringLen) rp = 0;
     }
-    return suite::WavDragButton::writeTempWav("OpenAM-SP_" + getProgramName(program), out, currentSampleRate);
+    return suite::WavDragButton::writeTempWav("OpenAM-SP_" + activePatchDisplayName(), out, currentSampleRate);
 }
 
 juce::File SpProcessor::writeArpMidiTemp()
@@ -1545,7 +1559,8 @@ juce::File SpProcessor::writeArpMidiTemp()
         }
     }
     seq.updateMatchedPairs();
-    return suite::MidiDragButton::writeTempMidi("OpenAM-SP_Arp_" + getProgramName(program), seq, tpq);
+    return suite::MidiDragButton::writeTempMidi("OpenAM-SP_Arp_" + activePatchDisplayName(), seq,
+                                                static_cast<double>(value(P_TEMPO)), tpq);
 }
 
 bool SpProcessor::exportCurrentPresetSyx(const juce::File &dest) const

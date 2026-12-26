@@ -105,6 +105,34 @@ private:
     void toggleBrowser();
     void toggleSettings();
 
+    struct EditorTooltipWindow final : juce::TooltipWindow
+    {
+        using juce::TooltipWindow::TooltipWindow;
+        void setEnabledState(bool on)
+        {
+            enabled_ = on;
+            if (!enabled_)
+                hideTip();
+        }
+        juce::String getTipFor(juce::Component &c) override
+        {
+            if (!enabled_ || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
+                return {};
+            for (auto *comp = &c; comp != nullptr; comp = comp->getParentComponent()) {
+                if (comp->isCurrentlyBlockedByAnotherModalComponent())
+                    return {};
+                const auto tip = comp->getPeer() != nullptr ? juce::TooltipWindow::getTipFor(*comp)
+                                                            : (dynamic_cast<juce::TooltipClient *>(comp) != nullptr
+                                                                   ? dynamic_cast<juce::TooltipClient *>(comp)->getTooltip()
+                                                                   : juce::String());
+                if (tip.isNotEmpty())
+                    return tip;
+            }
+            return {};
+        }
+        bool enabled_ = true;
+    };
+
     SpProcessor &proc;
     juce::SharedResourcePointer<spui::UiResources> resources;   // before the panel, so it is freed after it
     SpPanel panel;
@@ -113,7 +141,7 @@ private:
     std::unique_ptr<suite::PatchBrowserComponent> browserOverlay;
     std::unique_ptr<suite::ExtendedSettingsDialog> settingsOverlay;
     std::unique_ptr<juce::FileChooser> fileChooser;
-    juce::TooltipWindow tooltipWindow{this, 450};
+    EditorTooltipWindow tooltipWindow{this, 450};
     int currentPanelH = SpPanel::H;
     bool sized = false;                              // the constructor's first resizes are not remembered
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SpEditor)

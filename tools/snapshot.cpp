@@ -820,6 +820,68 @@ int main(int argc, char **argv)
                       && explicit2x.rt.realtimeQuality == 1 && autoEco != autoHigh && force1x != force2x
                       && force2x == autoEco && force4x == autoHigh,
                   "Realtime Quality defaults to Auto (Panel Quality), migrates v1, and forces 1x/2x/4x overrides");
+
+            // SP-c6: pastePatchFromClipboard updates cleanProgram so edited() is clean and PRESET / Revert keep the pasted sound.
+            proc.setCurrentProgram(2);
+            proc.setValue(P_CUTOFF, 3777);
+            proc.copyPatchToClipboard();
+            proc.setCurrentProgram(6);
+            proc.setValue(P_CUTOFF, 888);
+            const bool pastedOk = proc.pastePatchFromClipboard();
+            const bool cleanAfterPaste = !proc.edited() && proc.value(P_CUTOFF) == 3777;
+            proc.setValue(P_CUTOFF, 1555);
+            pressPreset();
+            const bool presetRevertsToPasted = !proc.edited() && proc.value(P_CUTOFF) == 3777;
+            pressPreset();
+            proc.revertCurrentPatch();
+            const bool revertKeepsPasted = !proc.edited() && proc.value(P_CUTOFF) == 3777;
+            check(pastedOk && cleanAfterPaste && presetRevertsToPasted && revertKeepsPasted,
+                  "pasted preset updates cleanProgram so edited() is clean and PRESET/Revert keep the pasted sound");
+
+            auto *volP = proc.apvts.getParameter("volume");
+            check(volP != nullptr
+                      && proc.midiCc.setParamFromText("volume", "0")
+                      && volP->getCurrentValueAsText() == "0.0 dB"
+                      && proc.midiCc.setParamFromText("volume", "-6 dB")
+                      && volP->getCurrentValueAsText() == "-6.0 dB",
+                  "Direct numeric entry parses formatted dB on volume instead of raw 0..1");
+            if (volP != nullptr)
+                volP->setValueNotifyingHost(volP->getDefaultValue());
+
+            const int prevTempo = proc.value(P_TEMPO);
+            proc.setValue(P_TEMPO, 136);
+            const auto midFile = proc.writeArpMidiTemp();
+            double exportedBpm = 0.0;
+            if (auto in = midFile.createInputStream()) {
+                juce::MidiFile mf;
+                if (mf.readFrom(*in) && mf.getNumTracks() > 0) {
+                    const auto *tr = mf.getTrack(0);
+                    for (int ei = 0; ei < tr->getNumEvents(); ++ei) {
+                        const auto &msg = tr->getEventPointer(ei)->message;
+                        if (msg.isTempoMetaEvent())
+                            exportedBpm = 60.0 / msg.getTempoSecondsPerQuarterNote();
+                    }
+                }
+            }
+            midFile.deleteFile();
+            proc.setValue(P_TEMPO, prevTempo);
+            check(std::abs(exportedBpm - 136.0) < 0.5,
+                  "Drag-to-DAW MIDI export writes actual arp BPM instead of clamped 300 BPM");
+
+            suite::SuiteToolbar *tb = nullptr;
+            juce::TooltipWindow *tw = nullptr;
+            for (auto *c : ed->getChildren()) {
+                if (auto *bar = dynamic_cast<suite::SuiteToolbar *>(c)) tb = bar;
+                if (auto *t = dynamic_cast<juce::TooltipWindow *>(c)) tw = t;
+            }
+            int abCopyW = 0;
+            if (tb != nullptr) {
+                for (auto *c : tb->getChildren())
+                    if (auto *b = dynamic_cast<juce::Button *>(c); b != nullptr && b->getButtonText() == "A>B")
+                        abCopyW = b->getWidth();
+            }
+            check(abCopyW >= 42 && tw != nullptr && tb != nullptr && tw->getTipFor(*tb->getChildComponent(0)).isNotEmpty(),
+                  "SuiteToolbar A>B button is >= 42 px wide and exposes tooltips");
         }
         for (int i = 0; i < params.size(); i++)
             params[i]->setValueNotifyingHost(saved[(size_t)i]);

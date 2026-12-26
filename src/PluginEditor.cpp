@@ -560,7 +560,12 @@ private:
 class Lcd : public Part, public Panel::Live
 {
 public:
-    explicit Lcd(Panel &pn) : Part(LCD_OPENING, LCD_OPENING), panel(pn) {}
+    explicit Lcd(Panel &pn) : Part(LCD_OPENING, LCD_OPENING), panel(pn)
+    {
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        setTitle("Preset Display");
+        setDescription("Click to choose preset; scroll to step");
+    }
     void paintMm(juce::Graphics &g) override { drawLcd(g, LCD_OPENING, LCD_TEXT, lines[0], lines[1]); }
     void poll() override
     {
@@ -571,7 +576,11 @@ public:
         lines[1] = l1;
         repaint();
     }
-    void mouseDown(const juce::MouseEvent &) override { panel.menu(Panel::PRESETS, getScreenBounds()); }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        if (!isMenuTrigger(e))
+            panel.menu(Panel::PRESETS, getScreenBounds());
+    }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         if (!panel.proc.extendedSettings.scrollWheelEnabled)
@@ -1200,7 +1209,7 @@ void Panel::writeDialog()
     dialog = w;
     pdlg::showInside(*this, w);
     juce::Component::SafePointer<Panel> self(this);
-    w->enterModalState(true, juce::ModalCallbackFunction::create([self, w](int r) {
+    w->enterModalState(true, juce::ModalCallbackFunction::create([self, safeW = juce::Component::SafePointer<juce::AlertWindow>(w)](int r) {
                            if (self == nullptr)
                                return;
                            const auto folder = SpProcessor::patchFolder();
@@ -1208,10 +1217,10 @@ void Panel::writeDialog()
                                if (self != nullptr)
                                    self->proc.rescan();
                            };
-                           if (pfio::handle(r, *self, folder, ".syx", "preset", reload) || r != 1)
+                           if (pfio::handle(r, *self, folder, ".syx", "preset", reload) || r != 1 || safeW == nullptr)
                                return;
-                           const int slot = w->getComboBoxComponent("slot")->getSelectedItemIndex();
-                           const int k = pdlg::checked(self->proc.writeProgram(w->getTextEditorContents("name"), slot), *self);
+                           const int slot = safeW->getComboBoxComponent("slot")->getSelectedItemIndex();
+                           const int k = pdlg::checked(self->proc.writeProgram(safeW->getTextEditorContents("name"), slot), *self);
                            if (k < 0)
                                return;
                            const juce::String saved = self->proc.getProgramName(k);
@@ -1671,6 +1680,7 @@ SpEditor::SpEditor(SpProcessor &p)
     hoverBar.clearInfo();
 
     setWantsKeyboardFocus(proc.extendedSettings.qwertyCaptureEnabled);
+    tooltipWindow.setEnabledState(proc.extendedSettings.tooltipsEnabled);
     currentPanelH = proc.extendedSettings.keyboardVisible ? SpPanel::H : SpPanel::H_NO_KB;
     panel.setSize(SpPanel::W, currentPanelH);
     applyTheme(proc.extendedSettings.theme);
@@ -1700,6 +1710,7 @@ SpEditor::SpEditor(SpProcessor &p)
 SpEditor::~SpEditor()
 {
     stopTimer();
+    fileChooser.reset();
     browserOverlay.reset();
     settingsOverlay.reset();
     setLookAndFeel(nullptr);
@@ -1710,6 +1721,10 @@ void SpEditor::applyTheme(suite::UiTheme theme)
     const auto pal = suite::ToolbarTheme::forTheme(theme, juce::Colour(0xffe06b24));
     toolbar.setTheme(pal);
     hoverBar.setTheme(pal);
+    if (browserOverlay != nullptr)
+        browserOverlay->setTheme(pal);
+    if (settingsOverlay != nullptr)
+        settingsOverlay->setTheme(pal);
 }
 
 void SpEditor::applyZoomScale(float scale)
@@ -1845,6 +1860,7 @@ void SpEditor::toggleBrowser()
         cb.onRescan = [this] { proc.rescan(); };
         browserOverlay = std::make_unique<suite::PatchBrowserComponent>(proc.patchBank, std::move(cb));
         addChildComponent(*browserOverlay);
+        applyTheme(proc.extendedSettings.theme);
     }
     const bool show = !browserOverlay->isVisible();
     if (show) {
@@ -1862,7 +1878,8 @@ void SpEditor::toggleSettings()
 {
     if (browserOverlay != nullptr)
         browserOverlay->setVisible(false);
-    if (settingsOverlay == nullptr) {
+    const bool show = settingsOverlay == nullptr || !settingsOverlay->isVisible();
+    if (show) {
         suite::HardwareRomInfo hw;
         hw.isHardwareEmulator = false;
         suite::ExtendedSettingsDialog::Callbacks cb;
@@ -1872,13 +1889,14 @@ void SpEditor::toggleSettings()
             proc.applyExtendedSettings(s);
             applyTheme(s.theme);
             setWantsKeyboardFocus(s.qwertyCaptureEnabled);
-            tooltipWindow.setMillisecondsBeforeTipAppears(s.tooltipsEnabled ? 450 : 9999999);
+            tooltipWindow.setEnabledState(s.tooltipsEnabled);
             if (prevKb != s.keyboardVisible) {
                 proc.extendedSettings.keyboardVisible = prevKb;
                 applyKeyboardVisible(s.keyboardVisible);
-            } else if (prevHover != s.hoverBarEnabled) {
-                resized();
+                return;
             }
+            if (prevHover != s.hoverBarEnabled)
+                resized();
         };
         cb.onSaveDefaults = [this] { proc.extendedSettings.saveDefaults("OpenAM-SP"); };
         cb.onLoadScala = [this](const juce::File &f) { proc.loadScalaFile(f); };
@@ -1899,19 +1917,27 @@ void SpEditor::toggleSettings()
         settingsOverlay = std::make_unique<suite::ExtendedSettingsDialog>(
             proc.extendedSettings, &proc.midiCc, &proc.mtsEspClient(), hw, std::move(cb), "OpenAM-SP", caps);
         addChildComponent(*settingsOverlay);
-    }
-    const bool show = !settingsOverlay->isVisible();
-    if (show) {
+        applyTheme(proc.extendedSettings.theme);
         settingsOverlay->setBounds(getLocalBounds().withTrimmedTop(kToolbarH).reduced(24, 16));
         settingsOverlay->setVisible(true);
         settingsOverlay->toFront(true);
-    } else {
-        settingsOverlay->setVisible(false);
+        return;
     }
+    settingsOverlay->setVisible(false);
 }
 
 bool SpEditor::keyPressed(const juce::KeyPress &key)
 {
+    if (key == juce::KeyPress::escapeKey) {
+        if (browserOverlay != nullptr && browserOverlay->isVisible()) {
+            browserOverlay->setVisible(false);
+            return true;
+        }
+        if (settingsOverlay != nullptr && settingsOverlay->isVisible()) {
+            settingsOverlay->setVisible(false);
+            return true;
+        }
+    }
     if (key.getModifiers().isCommandDown()) {
         if (key.getKeyCode() == 'z' || key.getKeyCode() == 'Z') {
             if (key.getModifiers().isShiftDown())
@@ -1973,7 +1999,8 @@ void SpEditor::updateHoverBarFromMouse()
                 const int pIdx = panel.selected[sec];
                 if (pIdx >= 0 && pIdx <= SpPanel::VOLUME && panel.params[pIdx] != nullptr) {
                     auto *rp = panel.params[pIdx];
-                    hoverBar.setInfo(rp->getName(40), rp->getCurrentValueAsText(),
+                    const auto fmt = rp->getText(rp->convertTo0to1(proc.midiCc.valueFor(rp->paramID)), 48);
+                    hoverBar.setInfo(rp->getName(40), fmt,
                                      proc.midiCc.assignment(rp->paramID), proc.midiCc.isLocked(rp->paramID),
                                      proc.midiCc.learningParamId() == rp->paramID,
                                      "Right-click or Alt-click for Lock / MIDI CC / Value");
@@ -1984,7 +2011,8 @@ void SpEditor::updateHoverBarFromMouse()
         if (cid.contains(":")) {
             const auto pid = cid.fromLastOccurrenceOf(":", false, false);
             if (auto *rp = proc.apvts.getParameter(pid)) {
-                hoverBar.setInfo(rp->getName(40), rp->getCurrentValueAsText(),
+                const auto fmt = rp->getText(rp->convertTo0to1(proc.midiCc.valueFor(pid)), 48);
+                hoverBar.setInfo(rp->getName(40), fmt,
                                  proc.midiCc.assignment(pid), proc.midiCc.isLocked(pid),
                                  proc.midiCc.learningParamId() == pid,
                                  "Right-click or Alt-click for Lock / MIDI CC / Value");
@@ -1995,13 +2023,14 @@ void SpEditor::updateHoverBarFromMouse()
     const int tp = panel.lastTouchedParam();
     if (tp >= 0 && tp <= SpPanel::VOLUME && panel.params[tp] != nullptr) {
         auto *rp = panel.params[tp];
-        hoverBar.setInfo(rp->getName(40), rp->getCurrentValueAsText(),
+        const auto fmt = rp->getText(rp->convertTo0to1(proc.midiCc.valueFor(rp->paramID)), 48);
+        hoverBar.setInfo(rp->getName(40), fmt,
                          proc.midiCc.assignment(rp->paramID), proc.midiCc.isLocked(rp->paramID),
                          proc.midiCc.learningParamId() == rp->paramID,
                          "Active panel parameter");
-    } else {
-        hoverBar.clearInfo();
+        return;
     }
+    hoverBar.clearInfo();
 }
 
 void SpEditor::timerCallback()
@@ -2035,7 +2064,11 @@ void SpEditor::paint(juce::Graphics &g)
 void SpEditor::resized()
 {
     auto b = getLocalBounds();
-    toolbar.setBounds(b.removeFromTop(kToolbarH));
+    const int w = std::max(1, b.getWidth());
+    const float barScale = std::min(1.0f, static_cast<float>(w) / 853.0f);
+    b.removeFromTop(kToolbarH);
+    toolbar.setBounds(0, 0, juce::roundToInt(static_cast<float>(w) / barScale), kToolbarH);
+    toolbar.setTransform(juce::AffineTransform::scale(barScale));
     const bool showHover = proc.extendedSettings.hoverBarEnabled;
     hoverBar.setVisible(showHover);
     if (showHover)
