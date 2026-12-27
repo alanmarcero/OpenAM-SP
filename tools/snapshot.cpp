@@ -901,9 +901,11 @@ int main(int argc, char **argv)
                   "Drag-to-DAW MIDI export writes actual arp BPM instead of clamped 300 BPM");
 
             suite::SuiteToolbar *tb = nullptr;
+            suite::HoverInfoBar *hb = nullptr;
             juce::TooltipWindow *tw = nullptr;
             for (auto *c : ed->getChildren()) {
                 if (auto *bar = dynamic_cast<suite::SuiteToolbar *>(c)) tb = bar;
+                if (auto *hover = dynamic_cast<suite::HoverInfoBar *>(c)) hb = hover;
                 if (auto *t = dynamic_cast<juce::TooltipWindow *>(c)) tw = t;
             }
             int abCopyW = 0;
@@ -914,6 +916,9 @@ int main(int argc, char **argv)
             }
             check(abCopyW >= 42 && tw != nullptr && tb != nullptr && tw->getTipFor(*tb->getChildComponent(0)).isNotEmpty(),
                   "SuiteToolbar A>B button is >= 42 px wide and exposes tooltips");
+            check(hb != nullptr && hb->versionText() == "v" JucePlugin_VersionString
+                      && hb->versionText().containsChar('.'),
+                  "HoverInfoBar displays plugin version (v" JucePlugin_VersionString ")");
 
             // Wave 2: off-bounds keybed drag releases note immediately, secondary right-click mouseUp preserves held
             // left-click note & pitch bend, hiding keyboard mid-drag resets pitch bend, locked controls ignore direct drag,
