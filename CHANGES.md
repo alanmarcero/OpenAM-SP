@@ -4,6 +4,11 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.10
+- Default overall polyphony (`VOICES`) to 24 voices while keeping MONO and 4 to 24 voices selectable on the EDIT page.
+- Brand the embedded 100-patch bank as `Alan M Bank` (`ALAN M` in the LCD preset menu), replace the `YOURS` section header with `USER PATCHES`, and show it only when user patches exist.
+- Skip `LastSessionState` persistence when loaded inside Python helper processes (`python`, `python3*`, `pythonw`).
+
 ## 0.3.9
 - Pasting a patch from the clipboard updates the compare baseline and clears MIDI CC overrides, and writing a program updates the LCD and toolbar name immediately.
 - Fixed Drag MIDI pattern export BPM, widened the `A>B` toolbar button, and refreshed Extended Settings and overlay themes live.

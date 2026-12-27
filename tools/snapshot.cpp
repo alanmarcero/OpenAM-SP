@@ -71,6 +71,10 @@ int main(int argc, char **argv)
     };
 
     if (!shotOnly) {
+    check(proc.value(P_VOICES) == NVOICES - 1 && POLY_VOICES[proc.value(P_VOICES)] == 24,
+          "default startup polyphony is 24 voices");
+    check(proc.patchBank.bankNameForId("factory") == "Alan M Bank",
+          "embedded bank is named Alan M Bank");
     {
         // with a device manager, the bridge acts as in the Standalone
         auto &bridge = suite::StandaloneAudioBridge::instance();
@@ -390,7 +394,7 @@ int main(int argc, char **argv)
         std::snprintf(bwhat, sizeof bwhat, "a note-off and pedal up sent during a host bypass end the notes (peak %.2g)",
                       bpeak);
         check(bpeak < 1e-4f && proc.voicesNow.load() == 0, bwhat);
-        proc.setValue(P_VOICES, 0);
+        proc.setValue(P_VOICES, PARAMS[P_VOICES].def);
 
         // Arpeggiator emits MIDI output
         proc.setCurrentProgram(0);
@@ -1073,8 +1077,11 @@ int main(int argc, char **argv)
         check(suite::LastSessionState::isPluginHelperProcessName("auvaltool")
                   && suite::LastSessionState::isPluginHelperProcessName("pluginval")
                   && suite::LastSessionState::isPluginHelperProcessName("vst3plugintesthost")
+                  && suite::LastSessionState::isPluginHelperProcessName("python")
+                  && suite::LastSessionState::isPluginHelperProcessName("python3.12")
+                  && suite::LastSessionState::isPluginHelperProcessName("pythonw")
                   && !suite::LastSessionState::isPluginHelperProcessName("reaper"),
-              "auval, pluginval and the VST3 test host do not write the last session");
+              "auval, pluginval, VST3 test host and python helpers do not write the last session");
     }
     {
         // After a crash the Standalone restores its autosave. JUCE then applies the older state from the app's settings

@@ -104,7 +104,7 @@ const ParamDef PARAMS[NPARAM] = {
     {"octave", "Octave", -2, 2, 0, K_SIGNED, nullptr},
     {"fine_tune", "Fine Tune", -300, 300, 0, K_CENTS, nullptr},
     C("output", "Output", 2, 1, ONOFF),
-    C("voices", "Voices", NVOICES, 0, VOICES),
+    C("voices", "Voices", NVOICES, NVOICES - 1, VOICES),
     C("quality", "Quality", 2, 1, QUALITY),
     KNOB("hpf", "High Pass", 0),
     C("unison", "Unison", 3, UN_OFF, UNISON_MODE),

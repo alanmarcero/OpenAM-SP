@@ -1140,18 +1140,17 @@ void Panel::menu(int which, juce::Rectangle<int> screen)
     }
     if (which == PRESETS) {
         const int cur = proc.getCurrentProgram();
-        m.addSectionHeader("FACTORY");
+        m.addSectionHeader("ALAN M");
         for (int b = 0; b < SP_BANK_PRESETS; b += 10) {
             juce::PopupMenu sub;
             for (int i = b; i < b + 10; i++)
                 sub.addItem(i + 1, proc.getProgramName(i), true, i == cur);
             m.addSubMenu(juce::String::formatted("%02d - %02d", b, b + 9), sub, true, nullptr, cur >= b && cur < b + 10);
         }
-        m.addSectionHeader("YOURS");
+        if (proc.programCount() > SP_BANK_PRESETS)
+            m.addSectionHeader("USER PATCHES");
         for (int i = SP_BANK_PRESETS; i < proc.programCount(); i++)
             m.addItem(i + 1, proc.getProgramName(i), true, i == cur);
-        if (proc.programCount() == SP_BANK_PRESETS)
-            m.addItem(-1, "(WRITE saves the sound, IMPORT takes .syx files)", false, false);
         m.addSeparator();
         m.addItem(WRITE, "Write...");
         m.addItem(IMPORT, "Import .syx...");

@@ -1286,7 +1286,7 @@ void SpProcessor::refreshPatchBankIndex()
     std::vector<suite::BankRecord> banks;
     suite::BankRecord fb;
     fb.id = "factory";
-    fb.name = "Factory Bank (00-99)";
+    fb.name = "Alan M Bank";
     fb.kind = suite::BankKind::Factory;
     fb.readOnly = true;
     fb.originalIndex = 0;

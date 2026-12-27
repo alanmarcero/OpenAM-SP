@@ -132,6 +132,7 @@ static void testPresetsRender(const sp_dump_t &bank)
 static void testPriorityLow()
 {
     Engine engine;
+    engine.setParam(P_VOICES, 0);
     engine.setParam(P_KB_PRIORITY, PR_LOW);
     cleanTone(engine);
 
@@ -149,6 +150,7 @@ static void testPriorityLow()
 static void testPriorityHigh()
 {
     Engine engine;
+    engine.setParam(P_VOICES, 0);
     engine.setParam(P_KB_PRIORITY, PR_HIGH);
     cleanTone(engine);
 
@@ -167,6 +169,7 @@ static void testPriorityHigh()
 static void testPriorityLast()
 {
     Engine engine;
+    engine.setParam(P_VOICES, 0);
     cleanTone(engine);
 
     engine.noteOn(60, 100);
@@ -184,6 +187,7 @@ static void testPriorityLast()
 static std::pair<float, float> envAroundLegatoNote(int gate)
 {
     Engine engine;
+    engine.setParam(P_VOICES, 0);
     cleanTone(engine);
     engine.setParam(P_GATE, gate);
     engine.setParam(P_VOL_A, 2356);
@@ -221,6 +225,7 @@ static void testGateEgReset()
 static float noteAfterSecondKey(int glide, int legatoOnly, bool overlap)
 {
     Engine engine;
+    engine.setParam(P_VOICES, 0);
     engine.setParam(P_GLIDE_ON, glide);
     engine.setParam(P_GLIDE_LEGATO, legatoOnly);
     engine.setParam(P_GLIDE_RATE, 3228);
@@ -434,6 +439,27 @@ static void testModWheelZero()
     const std::vector<float> wheelUp = wheelNote([](Engine &target) { target.modWheel(1.0f); });
     CHECK(wheelDown == noAmount, "full MOD AMOUNT with the mod wheel at 0 modulates");
     CHECK(wheelUp != noAmount, "full MOD AMOUNT with the mod wheel up does not modulate");
+}
+
+static void testDefaultPolyphony24()
+{
+    Engine engine;
+    cleanTone(engine);
+    CHECK(engine.param(P_VOICES) == NVOICES - 1 && POLY_VOICES[engine.param(P_VOICES)] == 24,
+          "default startup polyphony is index %d (%d voices), not 24 voices",
+          engine.param(P_VOICES), POLY_VOICES[engine.param(P_VOICES)]);
+
+    int note = 36;
+    while (note < 60) {
+        engine.noteOn(note, 100);
+        note++;
+    }
+    play(engine, 20 * MS);
+    const int full = engine.voicesSounding();
+    engine.noteOn(60, 100);
+    play(engine, 20 * MS);
+    CHECK(full == 24 && engine.voicesSounding() == 24,
+          "default 24-voice polyphony sounded %d then %d voices, not 24", full, engine.voicesSounding());
 }
 
 // VOLUME VELOCITY 15 makes velocity 1 almost silent, so the loud notes' pitch shows.
@@ -714,6 +740,7 @@ static void testArpLatch()
 static std::pair<int, float> arpGateAt(int gateLength, int samples)
 {
     Engine engine;
+    engine.setParam(P_VOICES, 0);
     arpTone(engine);
     engine.setParam(P_ARP_GATE, gateLength);
     engine.setParam(P_VOL_D, 1739);
@@ -1045,6 +1072,7 @@ static void testFilterEgDecaysWhenVolumeEgIdle()
 
     for (int gate : {GT_LEGATO_OFF, GT_LEGATO_ON}) {
         Engine engine;
+        engine.setParam(P_VOICES, 0);
         cleanTone(engine);
         engine.setParam(P_FLT_A, 2356);
         engine.setParam(P_FLT_D, 0);
@@ -1077,6 +1105,7 @@ static void testFilterEgDecaysWhenVolumeEgIdle()
 
     // Rapid retrigger in LEG OFF preserves partial analog capacitor decay.
     Engine rapid;
+    rapid.setParam(P_VOICES, 0);
     cleanTone(rapid);
     rapid.setParam(P_FLT_A, 2356);
     rapid.setParam(P_FLT_D, 0);
@@ -1102,6 +1131,7 @@ static void testFilterEgDecaysWhenVolumeEgIdle()
 
     // EGR RELEASE OFF still releases filter EG in ~5 ms after volume EG finishes.
     Engine relOff;
+    relOff.setParam(P_VOICES, 0);
     cleanTone(relOff);
     relOff.setParam(P_FLT_A, 0);
     relOff.setParam(P_FLT_D, 0);
@@ -1237,6 +1267,7 @@ int main(int argc, char **argv)
     testCcLfoClockDivision();
     testCcModWheel();
     testModWheelZero();
+    testDefaultPolyphony24();
     testPolyRoundRobin();
     testPolyStolenReplay();
     testAllNotesOffResetsRoundRobin();

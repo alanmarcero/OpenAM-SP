@@ -586,6 +586,7 @@ Timeline readTimeline(const juce::File &file)
 // preset meanwhile (SpProcessor::sendParams).
 std::vector<float> renderPlugin(const Timeline &timeline, SpProcessor &proc)
 {
+    proc.setValue(sp::P_VOICES, 0);
     proc.setPlayConfigDetails(0, 2, SR, BLOCK);
     proc.prepareToPlay(SR, BLOCK);
     std::vector<float> out((size_t) timeline.length);
