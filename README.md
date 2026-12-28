@@ -4,7 +4,7 @@ Clean-room synthesizer plugin modeled on the Slim Phatty, pre-loaded with Alan M
 
 ![OpenAM-SP front panel](docs/screenshots/preview.png)
 
-[Download the latest release](https://github.com/alanmarcero/OpenAM-SP-releases/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins at alanmarcero.com/plugins](https://alanmarcero.com/plugins)
+[Download the latest release](https://github.com/alanmarcero/OpenAM-SP/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins at alanmarcero.com/plugins](https://alanmarcero.com/plugins)
 
 ## Beta status
 
@@ -32,6 +32,18 @@ EDIT page showing dedicated controls for oscillators, filter, high-pass slider, 
 ![OpenAM-SP EDIT page](docs/screenshots/edit.png)
 
 See [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) for deterministic snapshot generation instructions.
+
+## Formats and installation
+
+Install automatically with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest), or download an archive from [Releases](https://github.com/alanmarcero/OpenAM-SP/releases/latest) and copy the plugin bundle to your system folder:
+
+| Platform | Formats | Standard plugin location |
+|---|---|---|
+| Windows | VST3, CLAP, Standalone | `C:\Program Files\Common Files\VST3\` and `C:\Program Files\Common Files\CLAP\` |
+| macOS | VST3, AU, CLAP, Standalone | `~/Library/Audio/Plug-Ins/VST3/`, `~/Library/Audio/Plug-Ins/Components/` and `~/Library/Audio/Plug-Ins/CLAP/` |
+| Linux | VST3, LV2, CLAP, Standalone | `~/.vst3/`, `~/.lv2/` and `~/.clap/` |
+
+User `.syx` patches are read from `Documents/OpenAM-SP/Patches`, and exported banks are saved to `Documents/OpenAM-SP/Banks/`.
 
 ## Presets and SysEx
 

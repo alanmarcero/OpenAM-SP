@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   release:
-    # Releases publish to the public -releases repo via ./release.sh.
+    # Tag pushes publish the GitHub Release in this repository.
     if: false
     runs-on: ubuntu-latest
     steps:
