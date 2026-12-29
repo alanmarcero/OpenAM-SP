@@ -118,7 +118,7 @@ cat > "$work/resources/conclusion.html" <<EOF
 EOF
 license=""
 if [ -f "$root/LICENSE" ]; then
-    cp "$root/LICENSE" "$work/resources/LICENSE.txt"
+    cat "$root/LICENSE" "$root/THIRD_PARTY.md" "$root/licenses/CLAP-MIT.txt" "$root"/fonts/OFL-*.txt > "$work/resources/LICENSE.txt"
     license='    <license file="LICENSE.txt" mime-type="text/plain"/>'
 fi
 
