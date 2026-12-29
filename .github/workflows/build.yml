@@ -229,6 +229,7 @@ jobs:
             fi
           done
           tar czf $o.tar.gz $o
+          zip -rq $o.zip $o
 
       - name: version in the file names
         # (users see which version they have: NAME-1.2.0-Windows.zip; the plugins inside keep their names, so projects
@@ -237,7 +238,7 @@ jobs:
         run: |
           v=$(tr -d ' \r\n' < VERSION 2>/dev/null || true)
           [ -n "$v" ] || v=$(sed -n 's/^project([A-Za-z0-9_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -1)
-          for f in *-Windows.zip *-macOS.zip *-macOS.pkg *-macOS.tar.gz *-Linux.tar.gz; do
+          for f in *-Windows.zip *-macOS.zip *-macOS.pkg *-macOS.tar.gz *-Linux.zip *-Linux.tar.gz; do
             [ -e "$f" ] || continue
             case "$f" in *-"$v"-*) continue ;; esac
             mv -v "$f" "${f%-*}-$v-${f##*-}"
