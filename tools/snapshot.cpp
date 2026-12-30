@@ -927,7 +927,7 @@ int main(int argc, char **argv)
             auto *pw = panel->findChildWithID("wheel:pitch");
             auto *kb = panel->findChildWithID("keyboard:phatty");
             panel->showPage(SpPanel::EDIT);
-            auto *cutKnob = panel->findChildWithID("knob:cutoff");
+            auto *cutKnob = findControl("knob:cutoff");
             if (spEd != nullptr && pw != nullptr && kb != nullptr && cutKnob != nullptr) {
                 const auto t = juce::Time::getCurrentTime();
                 const juce::ModifierKeys rightMods(juce::ModifierKeys::rightButtonModifier);
@@ -995,6 +995,73 @@ int main(int argc, char **argv)
                     const bool chartCleared = (proc.value(P_CUTOFF) == PARAMS[P_CUTOFF].def);
                     check(mappedOverrode && mappedCleared && hostStillDef && chartCleared,
                           "Reset to Default clears active mapped CC and chart CC overrides even when host parameter already equals default");
+
+                    // Interactive MIDI Learn: arm, ignore CC 120/121/123, capture CC 0 (skipping Bank Select),
+                    // normal CC, and MPE CC 74 with immediate apply, flushHostNotification(), unlearn, and banner lifecycle.
+                    proc.setCurrentProgram(1);
+                    proc.setValue(P_CUTOFF, 2000);
+                    const int hostCut = proc.value(P_CUTOFF);
+                    const int baseChildren = spEd->getNumChildComponents();
+                    proc.midiCc.startLearn("cutoff", spEd);
+                    const bool armedOk = proc.midiCc.isLearning("cutoff")
+                                      && proc.midiCc.learningDisplayName() == cutParam->getName(64)
+                                      && spEd->getNumChildComponents() == baseChildren + 1;
+                    juce::MidiBuffer modeMsgs;
+                    modeMsgs.addEvent(juce::MidiMessage::controllerEvent(1, 120, 0), 0);
+                    modeMsgs.addEvent(juce::MidiMessage::controllerEvent(1, 121, 0), 1);
+                    modeMsgs.addEvent(juce::MidiMessage::controllerEvent(1, 123, 0), 2);
+                    block(modeMsgs);
+                    const bool ignoredModeMsgs = proc.midiCc.isLearning("cutoff")
+                                              && proc.midiCc.assignment("cutoff") == -1;
+                    juce::MidiBuffer learnCc0;
+                    learnCc0.addEvent(juce::MidiMessage::controllerEvent(1, 0, 5), 0);
+                    block(learnCc0);
+                    const bool learnedCc0 = !proc.midiCc.isLearning()
+                                         && proc.midiCc.assignment("cutoff") == 0
+                                         && proc.midiCc.hasMapping(0)
+                                         && proc.value(P_CUTOFF) == 161
+                                         && proc.midiCc.flushHostNotification()
+                                         && !proc.midiCc.flushHostNotification();
+                    juce::MidiBuffer pcAfterCc0;
+                    pcAfterCc0.addEvent(juce::MidiMessage::programChange(1, 0), 0);
+                    block(pcAfterCc0);
+                    proc.pumpMessageThreadSync();
+                    const bool bankSelectSkipped = (proc.getCurrentProgram() == 0);
+                    proc.setValue(P_CUTOFF, hostCut);
+                    proc.midiCc.startLearn("cutoff", spEd);
+                    juce::MidiBuffer learnCc102;
+                    learnCc102.addEvent(juce::MidiMessage::controllerEvent(1, 102, 127), 0);
+                    block(learnCc102);
+                    const bool learnedCc102 = !proc.midiCc.isLearning()
+                                           && proc.midiCc.assignment("cutoff") == 102
+                                           && proc.value(P_CUTOFF) == 4095
+                                           && proc.midiCc.flushHostNotification()
+                                           && !proc.midiCc.hasMapping(0);
+                    auto mpeSaved = proc.extendedSettings;
+                    auto mpeOn = mpeSaved;
+                    mpeOn.rt.mpeEnabled = true;
+                    proc.applyExtendedSettings(mpeOn);
+                    proc.midiCc.startLearn("cutoff", spEd);
+                    juce::MidiBuffer learnMpeCc74;
+                    learnMpeCc74.addEvent(juce::MidiMessage::controllerEvent(2, 74, 0), 0);
+                    block(learnMpeCc74);
+                    const bool learnedMpeCc74 = !proc.midiCc.isLearning()
+                                             && proc.midiCc.assignment("cutoff") == 74
+                                             && proc.value(P_CUTOFF) == 0
+                                             && proc.midiCc.flushHostNotification();
+                    proc.applyExtendedSettings(mpeSaved);
+                    proc.midiCc.assignCc("cutoff", -1);
+                    const bool unlearnedOk = proc.midiCc.assignment("cutoff") == -1
+                                          && !proc.midiCc.hasMapping(102)
+                                          && !proc.midiCc.hasMapping(74)
+                                          && proc.value(P_CUTOFF) == hostCut;
+                    proc.midiCc.startLearn("cutoff", spEd);
+                    proc.midiCc.cancelLearn();
+                    const bool cancelledOk = !proc.midiCc.isLearning()
+                                          && spEd->getNumChildComponents() == baseChildren;
+                    check(armedOk && ignoredModeMsgs && learnedCc0 && bankSelectSkipped
+                              && learnedCc102 && learnedMpeCc74 && unlearnedOk && cancelledOk,
+                          "MIDI Learn ignores CC 120/121/123, captures CC 0, normal CC, and MPE CC 74 with immediate apply, flushHostNotification, unlearn, and banner lifecycle");
                 }
 
                 // All-parameter getText -> getValueForText round-trip across min, default, mid, and max.

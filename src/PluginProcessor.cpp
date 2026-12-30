@@ -811,12 +811,12 @@ void SpProcessor::handleMidi(const juce::MidiMessage &m)
         midiCc.clearPerformance();
         return;
     }
-    if (mpeMember && cc == 74) {
-        engine.mpeSlide(ch, (float)v / 127.0f);
-        return;
-    }
     if (midiCc.applyCc(cc, v)) {
         sendParams();
+        return;
+    }
+    if (mpeMember && cc == 74) {
+        engine.mpeSlide(ch, (float)v / 127.0f);
         return;
     }
     switch (cc) {

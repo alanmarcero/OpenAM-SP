@@ -23,7 +23,7 @@ public:
     static constexpr int VOLUME = sp::NPARAM;        // the "volume" parameter, after the others
     enum { FRONT, EDIT };
     // Menu results, and the menus (RECEIVE and PORTS light their key while open)
-    enum { WRITE = 100000, IMPORT, FOLDER, PAGE, PANIC, RECEIVE_PANEL, RECEIVE_BANK, IN_PORT = 200000, OUT_PORT = 300000 };
+    enum { WRITE = 100000, IMPORT, FOLDER, PAGE, PANIC, CC_MAP, RECEIVE_PANEL, RECEIVE_BANK, IN_PORT = 200000, OUT_PORT = 300000 };
     enum { NO_MENU, PRESETS, MASTER, RECEIVE, PORTS };
 
     explicit SpPanel(SpProcessor &);
@@ -76,6 +76,7 @@ private:
     std::vector<Live *> live;                        // the parts that poll() brings up to date
     std::vector<int> held;                           // PRESET's compare: the edit while the stored preset plays
     juce::StringArray inPorts, outPorts;             // the MIDI PORTS menu's devices
+    juce::Component *lcd = nullptr;
     int shownParam = -1, shownProgram = -1, shownSeq = 0;
     uint32_t shownPatchSeq = 0;
     double shownAt = -10.0;

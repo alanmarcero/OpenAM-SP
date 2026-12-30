@@ -4,6 +4,10 @@ The newest first. To release a new version, raise the number in VERSION and put 
 "## <the new number>". After the push to main, auto-release.yml makes the release and the build workflow adds the
 downloads.
 
+## 0.3.12
+- Add top-level MIDI Learn / MIDI Unlearn items to every parameter right-click menu (plus right-click menu access on the FRONT VALUE encoder, ENTER latch, and MASTER MIDI CC mapping list), an in-editor MIDI Learn status and confirmation banner (Esc or click to cancel), and live learning feedback in the hover info bar.
+- Route MIDI Learn and mapped CCs ahead of MPE CC 74 while ignoring Channel Mode Messages (CC 120-127) during MIDI Learn.
+
 ## 0.3.11
 - Display the plugin version in the bottom-right corner of the hover info bar, clear of hover text and the resize grip.
 

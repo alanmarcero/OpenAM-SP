@@ -440,10 +440,16 @@ class Encoder : public KnobBody
 public:
     Encoder(Panel &pn, juce::Point<float> c, std::function<void(int)> turn, std::function<void()> push)
         : KnobBody(c, KnobSize::small), panel(pn), onTurn(std::move(turn)), onPush(std::move(push)) {}
+    juce::String ccId;
 
     void mouseDown(const juce::MouseEvent &e) override
     {
         right = isMenuTrigger(e);
+        if (right) {
+            if (ccId.isNotEmpty())
+                panel.proc.midiCc.showMenu(ccId, *this);
+            return;
+        }
         startY = e.position.y;
         steps = 0;
     }
@@ -1015,7 +1021,7 @@ Panel::SpPanel(SpProcessor &p) : proc(p)
     buildEdit();
 
     // on both pages: the LCD, PREV and NEXT, the page tabs, the ears' buttons
-    add<Lcd>(*this, *this);
+    lcd = add<Lcd>(*this, *this);
     for (const int d : {-1, 1}) {
         const float x = d < 0 ? 24.6f : 105.15f;
         auto *k = add<Key>(*this, *this, juce::Rectangle<float>(7.0f, 7.0f).withCentre({x, 34.3f}), [this, d] { stepPreset(d); }, nullptr);
@@ -1165,6 +1171,7 @@ void Panel::menu(int which, juce::Rectangle<int> screen)
         m.addSubMenu("MIDI ports", ports);
         m.addItem(FOLDER, "Open the patch folder");
         m.addSeparator();
+        m.addItem(CC_MAP, "MIDI CC mapping...");
         m.addItem(PANIC, "All notes off");
     }
     if (which == RECEIVE)
@@ -1200,6 +1207,10 @@ void Panel::run(int r)
         return;
     case FOLDER: pfio::open(SpProcessor::patchFolder()); return;
     case PAGE: showPage(page == FRONT ? EDIT : FRONT); return;
+    case CC_MAP:
+        if (lcd != nullptr)
+            proc.midiCc.showAllParametersMenu(*lcd);
+        return;
     case PANIC:
         cancelPerformanceDrag();
         proc.panic();
@@ -1385,11 +1396,12 @@ void Panel::buildFront()
 
     for (int s = 0; s < 4; s++)
         add<Knob>(front, *this, SECTION_KNOBS[s], KnobSize::big, [this, s] { return selected[s]; })->setComponentID("section:" + juce::String(s));
-    add<Encoder>(front, *this, juce::Point<float>(64.45f, 75.2f), [this](int d) { stepPreset(d); },
-                 [this] {
-                     if (!proc.midiCc.isLocked(params[P_ARP_ON]->paramID))
-                         proc.setValue(P_ARP_ON, 1 - proc.value(P_ARP_ON));
-                 });
+    auto *valEnc = add<Encoder>(front, *this, juce::Point<float>(64.45f, 75.2f), [this](int d) { stepPreset(d); },
+                                [this] {
+                                    if (!proc.midiCc.isLocked(params[P_ARP_ON]->paramID))
+                                        proc.setValue(P_ARP_ON, 1 - proc.value(P_ARP_ON));
+                                });
+    valEnc->ccId = params[P_ARP_ON]->paramID;
     add<Knob>(front, *this, juce::Point<float>(34.95f, 104.8f), KnobSize::small, [] { return (int)P_FINE_TUNE; })
         ->setComponentID("knob:" + params[P_FINE_TUNE]->paramID);
     add<Knob>(front, *this, juce::Point<float>(401.6f, 42.3f), KnobSize::small, [] { return Panel::VOLUME; })
@@ -1482,6 +1494,12 @@ void Panel::buildFront()
         if (b.does == Does::master || b.does == Does::cursor) {
             const int which = b.does == Does::master ? MASTER : PRESETS;
             k->onPress = [this, which, k] { menu(which, k->getScreenBounds()); };
+        }
+        if (b.does == Does::enter) {
+            k->onMenu = [this, k](const juce::MouseEvent &) {
+                if (proc.value(P_ARP_ON) != 0)
+                    proc.midiCc.showMenu(params[P_ARP_LATCH]->paramID, *k);
+            };
         }
         if (p < 0)
             continue;
@@ -2002,6 +2020,10 @@ bool SpEditor::keyPressed(const juce::KeyPress &key)
     if (dynamic_cast<juce::TextEditor *>(juce::Component::getCurrentlyFocusedComponent()) != nullptr)
         return false;
     if (key == juce::KeyPress::escapeKey) {
+        if (proc.midiCc.isLearning()) {
+            proc.midiCc.cancelLearn();
+            return true;
+        }
         if (browserOverlay != nullptr && browserOverlay->isVisible()) {
             browserOverlay->setVisible(false);
             return true;
@@ -2059,6 +2081,11 @@ void SpEditor::updateHoverBarFromMouse()
 {
     if (!hoverBar.isVisible())
         return;
+    if (proc.midiCc.isLearning()) {
+        hoverBar.setInfo(proc.midiCc.learningDisplayName(), "", -1, false, true,
+                         "Listening for incoming MIDI CC (Esc or click banner to cancel)");
+        return;
+    }
     const auto screenPos = juce::Desktop::getInstance().getMainMouseSource().getScreenPosition().roundToInt();
     auto *under = juce::Desktop::getInstance().findComponentAt(screenPos);
     if (under != nullptr && (under == &panel || panel.isParentOf(under))) {
